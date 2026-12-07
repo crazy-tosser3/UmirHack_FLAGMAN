@@ -1,3 +1,4 @@
+import { PageHeader } from "@shared/page-header";
 import { DailyDishesChart } from "@widgets/charts/daily-dishes-chart";
 import { DailyIngredientsChart } from "@widgets/charts/daily-ingredients-chart";
 import { DeficitsChart } from "@widgets/charts/deficits-chart";
@@ -7,7 +8,6 @@ import { WriteOffsChart } from "@widgets/charts/write-offs-chart";
 import dayjs from "dayjs";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { FaChartBar } from "react-icons/fa";
 import { AnalyticsChart } from "./AnalyticsChart";
 
 interface Filters {
@@ -84,17 +84,15 @@ export const AnalyticsPage = () => {
   const from = dayjs().subtract(days - 1, "day").startOf("day").toISOString();
 
   return (
-    <div className="flex flex-col h-full gap-2">
-      <h1 className="p-2 bg-accent text-2xl font-oswald shrink-0 flex gap-2 items-center justify-between">
-        <span>Аналитика</span>
-        <FaChartBar />
-      </h1>
+    <>
+      <PageHeader title="Аналитика" />
 
-      <div className="flex gap-2 flex-wrap shrink-0 p-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
         <select
+          aria-label="Отчёт"
           value={variantId}
           onChange={(e) => isVariantId(e.target.value) && setVariantId(e.target.value)}
-          className="p-1 rounded-md w-fit cursor-pointer"
+          className="input w-auto cursor-pointer"
         >
           {variantIds.map((id) => (
             <option value={id} key={id}>
@@ -106,18 +104,20 @@ export const AnalyticsPage = () => {
         {variant.withDate && (
           <input
             type="date"
+            aria-label="Дата"
             value={date}
             max={dayjs().format("YYYY-MM-DD")}
             onChange={(e) => e.target.value && setDate(e.target.value)}
-            className="p-1 rounded-md cursor-pointer"
+            className="input w-auto cursor-pointer tabular-nums"
           />
         )}
 
         {variant.withPeriod && (
           <select
+            aria-label="Период"
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="p-1 rounded-md w-fit cursor-pointer"
+            className="input w-auto cursor-pointer"
           >
             {periods.map((period) => (
               <option value={period.days} key={period.days}>
@@ -127,9 +127,10 @@ export const AnalyticsPage = () => {
           </select>
         )}
       </div>
-      <div key={variantId} className="flex-1 p-2 min-h-0 overflow-x-hidden flex flex-col">
+
+      <div key={variantId} className="animate-fade-in min-w-0 p-5">
         {variant.render({ date, from })}
       </div>
-    </div>
+    </>
   );
 };

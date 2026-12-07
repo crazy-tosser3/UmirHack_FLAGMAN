@@ -1,7 +1,9 @@
+import { ico } from "@lib/icon";
 import type { TelegramAuthData, UserRole } from "@lib/types";
 import { canUseTelegram, cn } from "@lib/utils";
+import { Spinner } from "@shared/spinner";
 import { useEffect, useState } from "react";
-import { FaCircleNotch, FaTelegram } from "react-icons/fa";
+import { LuSend } from "react-icons/lu";
 
 const BOT_ID = Number(import.meta.env.VITE_TELEGRAM_BOT_ID);
 const WIDGET_SRC = "https://telegram.org/js/telegram-widget.js?22";
@@ -67,8 +69,8 @@ export const TelegramAuth = ({
 
   if (!BOT_ID) {
     return (
-      <p className={cn("flex items-center gap-2 text-sm text-primary", className)}>
-        <FaTelegram className="shrink-0" />
+      <p className={cn("flex items-center gap-2 text-sm text-muted", className)}>
+        <LuSend {...ico} className="shrink-0" />
         Вход через Telegram не настроен
       </p>
     );
@@ -83,7 +85,7 @@ export const TelegramAuth = ({
     }
 
     setPending(true);
-    setStatus("Подтвердите вход в окне Telegram...");
+    setStatus("Подтвердите вход в окне Telegram");
 
     login.auth({ bot_id: BOT_ID, request_access: "write" }, async (data) => {
       if (!data) {
@@ -102,17 +104,12 @@ export const TelegramAuth = ({
   };
 
   return (
-    <div className={cn("flex flex-col items-center gap-2", className)}>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={handleClick}
-        className="inline-flex items-center gap-2.5 rounded-full bg-[#54a9eb] px-6 py-3 font-semibold text-white transition-colors hover:bg-[#4096d8] disabled:cursor-default disabled:opacity-60"
-      >
-        {pending ? <FaCircleNotch size={20} className="animate-spin" /> : <FaTelegram size={22} />}
+    <div className={cn("flex flex-col gap-2", className)}>
+      <button type="button" disabled={pending} onClick={handleClick} className="btn btn-secondary h-10 w-full">
+        {pending ? <Spinner size={16} /> : <LuSend {...ico} />}
         {label}
       </button>
-      {status && <p className="text-sm text-primary text-center">{status}</p>}
+      {status && <p className="text-sm text-muted">{status}</p>}
     </div>
   );
 };

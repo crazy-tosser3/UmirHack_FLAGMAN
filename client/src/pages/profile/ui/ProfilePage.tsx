@@ -1,40 +1,57 @@
+import { ico } from "@lib/icon";
 import { copyText, roleLabels } from "@lib/utils";
-import { useAuth } from "@shared/auth/auth-service"
-import { IcoBtn } from "@shared/ico-text-btn";
+import { useAuth } from "@shared/auth/auth-service";
 import { PageTitle } from "@shared/page-title";
-import { FaDoorOpen, FaUser } from "react-icons/fa";
-import { FaCopy } from "react-icons/fa6";
+import { LuCopy, LuLogOut } from "react-icons/lu";
 import { TelegramLink } from "./TelegramLink";
 
-export const ProfilePage = () => {
+const CopyRow = ({ label, value }: { label: string; value: string }) => (
+  <div className="flex items-center gap-3 px-6 py-3 text-sm">
+    <dt className="w-16 shrink-0 text-muted">{label}</dt>
+    <dd className="min-w-0 flex-1 truncate tabular-nums">{value}</dd>
+    <button
+      type="button"
+      aria-label={`Скопировать: ${label}`}
+      className="btn btn-ghost btn-icon btn-sm"
+      onClick={() => copyText(value)}
+    >
+      <LuCopy {...ico} />
+    </button>
+  </div>
+);
 
+export const ProfilePage = () => {
   const { user, logout } = useAuth();
 
   if (!user) return null;
 
   return (
-    <div className="bg-bg flex flex-col gap-4 border border-primary shadow-md p-4 rounded-xl overflow-y-auto">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       <PageTitle title="Профиль" />
-      <FaUser size={48} className="h-16 w-16 m-auto p-2 bg-secondary rounded-lg"/>
-      <h1 className="font-oswald text-4xl text-center">{user.name}</h1>
-      <h2 className="font-manrope text-xl text-center">{roleLabels[user.role]}</h2>
-      <h2 className="text-xl font-manrope border-b border-primary">Личная информация:</h2>
-      <div className="flex gap-2 items-center">
-        <span className="text-primary">Email:</span>
-        <span className="truncate">{user.email}</span>
-        <button className="ml-auto md:ml-0 p-2 bg-secondary rounded-lg hover:scale-110 active:scale-90 transition-transform" onClick={() => copyText(user.email)}>
-          <FaCopy />
+
+      <section className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-surface p-6">
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-lav-soft font-display text-xl font-medium text-lav-ink">
+          {user.name.trim().charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate font-display text-xl font-medium">{user.name}</h1>
+          <p className="text-sm text-muted">{roleLabels[user.role]}</p>
+        </div>
+        <button type="button" className="btn btn-secondary" onClick={() => logout()}>
+          <LuLogOut {...ico} />
+          Выйти
         </button>
-      </div>
-      <div className="flex gap-2 items-center">
-        <span className="text-primary">ID:</span>
-        <span className="truncate">{user.id}</span>
-        <button className="ml-auto md:ml-0 p-2 bg-secondary rounded-lg hover:scale-110 active:scale-90 transition-transform" onClick={() => copyText(user.id)}>
-          <FaCopy />
-        </button>
-      </div>
+      </section>
+
+      <section className="overflow-hidden rounded-xl border border-line bg-surface">
+        <h2 className="border-b border-line px-6 py-4 font-display text-base font-medium">Личная информация</h2>
+        <dl className="flex flex-col divide-y divide-line">
+          <CopyRow label="Почта" value={user.email} />
+          <CopyRow label="ID" value={user.id} />
+        </dl>
+      </section>
+
       <TelegramLink user={user} />
-      <IcoBtn className="w-fit bg-accent active:bg-accent active:brightness-110" onClick={() => logout()} icon={<FaDoorOpen />}>Выйти</IcoBtn>
     </div>
-  )
-}
+  );
+};

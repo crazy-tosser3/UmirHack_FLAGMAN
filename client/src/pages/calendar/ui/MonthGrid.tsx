@@ -18,8 +18,8 @@ export const MonthGrid = ({ month, days, eventsByDay, selected, onSelect }: Mont
   const today = dayjs().format("YYYY-MM-DD");
 
   return (
-    <div className="flex flex-col gap-1 min-w-0">
-      <div className="grid grid-cols-7 gap-1 text-xs text-primary text-center">
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="grid grid-cols-7 gap-1 text-center text-xs text-faint">
         {WEEKDAYS.map((d) => (
           <span key={d}>{d}</span>
         ))}
@@ -37,37 +37,37 @@ export const MonthGrid = ({ month, days, eventsByDay, selected, onSelect }: Mont
               type="button"
               onClick={() => onSelect(key)}
               className={cn(
-                "flex flex-col gap-1 min-w-0 min-h-14 md:min-h-24 p-1 rounded-lg border text-left transition-colors hover:bg-secondary",
-                inMonth ? "border-primary/40" : "border-transparent opacity-40",
-                key === selected && "border-accent bg-accent/20",
+                "flex min-h-14 min-w-0 flex-col gap-1 rounded-lg border p-1.5 text-left transition-colors hover:bg-sunken md:min-h-24",
+                inMonth ? "border-line" : "border-transparent opacity-40",
+                key === selected && "border-lav-ink bg-lav-soft hover:bg-lav-soft",
               )}
             >
               <span
                 className={cn(
-                  "text-xs tabular-nums size-6 grid place-items-center rounded-full shrink-0",
-                  key === today && "bg-text text-bg",
+                  "grid size-6 shrink-0 place-items-center rounded-full text-xs tabular-nums",
+                  key === today && "bg-fg text-surface",
                 )}
               >
                 {day.date()}
               </span>
 
-              <div className="flex md:hidden flex-wrap gap-0.5">
+              <div className="flex flex-wrap gap-0.5 md:hidden">
                 {events.slice(0, 6).map((e) => (
                   <span key={e.id} className={cn("size-1.5 rounded-full", EVENT_STYLE[e.type].dot)} />
                 ))}
               </div>
 
-              <div className="hidden md:flex flex-col gap-0.5 min-w-0">
+              <div className="hidden min-w-0 flex-col gap-0.5 md:flex">
                 {events.slice(0, MAX_CHIPS).map((e) => (
                   <span
                     key={e.id}
-                    className={cn("truncate text-[11px] leading-4 px-1 rounded", EVENT_STYLE[e.type].chip)}
+                    className={cn("truncate rounded px-1 text-[11px] leading-4", EVENT_STYLE[e.type].chip)}
                   >
                     {e.title}
                   </span>
                 ))}
                 {events.length > MAX_CHIPS && (
-                  <span className="text-[11px] text-primary px-1">ещё {events.length - MAX_CHIPS}</span>
+                  <span className="px-1 text-[11px] text-muted">ещё {events.length - MAX_CHIPS}</span>
                 )}
               </div>
             </button>

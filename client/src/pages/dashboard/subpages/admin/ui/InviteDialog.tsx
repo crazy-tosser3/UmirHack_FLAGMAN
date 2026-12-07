@@ -1,11 +1,14 @@
 import api from "@lib/api";
+import { ico } from "@lib/icon";
 import type { UserRole } from "@lib/types";
 import { apiErrorMessage, copyText, formatDateTime, roleLabels, typedEntries } from "@lib/utils";
+import { Field } from "@shared/field";
+import { Modal } from "@shared/modal";
+import { Notice } from "@shared/notice";
 import { useToastStore } from "@shared/toasts";
-import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaCopy, FaUserPlus, FaXmark } from "react-icons/fa6";
+import { LuCopy, LuUserPlus } from "react-icons/lu";
 import type { CreateInvitePayload, Invite } from "../model/types";
 
 const TTL_OPTIONS = [
@@ -85,155 +88,117 @@ export const InviteDialog = () => {
   const code = invite ? inviteCode(invite.inviteUrl) : null;
 
   return (
-    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
-      <Dialog.Trigger asChild>
-        <button
-          type="button"
-          title="Пригласить пользователя"
-          className="grid bg-accent size-8 place-items-center rounded-lg transition-colors hover:bg-accent/70"
-        >
-          <FaUserPlus size={12} />
-        </button>
-      </Dialog.Trigger>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="btn btn-primary btn-sm">
+        <LuUserPlus {...ico} />
+        Пригласить
+      </button>
 
-      <Dialog.Portal>
-        <Dialog.Overlay className="animate-overlay-show fixed inset-0 z-40 bg-primary/40 backdrop-blur-sm" />
-
-        <Dialog.Content className="animate-content-show fixed inset-0 z-50 m-auto h-fit max-h-[85vh] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-xl border border-primary bg-bg p-4 shadow-2xl outline-none">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <Dialog.Title className="text-xl font-oswald">Приглашение</Dialog.Title>
-              <Dialog.Description className="mt-1 text-sm text-primary">
-                Ссылка для регистрации нового сотрудника с заданной ролью
-              </Dialog.Description>
-            </div>
-
-            <Dialog.Close asChild>
+      <Modal
+        open={open}
+        onOpenChange={handleOpenChange}
+        title="Приглашение"
+        description="Ссылка для регистрации нового сотрудника с заданной ролью"
+      >
+        {invite ? (
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center gap-2 rounded-lg border border-line bg-sunken py-1.5 pl-3 pr-1.5">
+              <span className="flex-1 truncate text-sm tabular-nums">{invite.inviteUrl}</span>
               <button
                 type="button"
-                className="grid size-8 shrink-0 place-items-center rounded-lg border border-primary transition-colors hover:bg-secondary"
+                aria-label="Скопировать ссылку"
+                onClick={() => copyText(invite.inviteUrl)}
+                className="btn btn-ghost btn-icon btn-sm"
               >
-                <FaXmark size={14} />
+                <LuCopy {...ico} />
               </button>
-            </Dialog.Close>
-          </div>
-
-          {invite ? (
-            <div className="mt-4 flex flex-col gap-4">
-              <div className="flex items-center gap-2 rounded-xl border border-primary p-2">
-                <span className="flex-1 truncate text-sm">{invite.inviteUrl}</span>
-                <button
-                  type="button"
-                  onClick={() => copyText(invite.inviteUrl)}
-                  className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary hover:scale-110 active:scale-90 transition-transform"
-                >
-                  <FaCopy size={12} />
-                </button>
-              </div>
-
-              <div className="flex flex-wrap gap-2 text-sm">
-                <span className="bg-secondary px-3 py-1 rounded-full">{roleLabels[role]}</span>
-                <span className="bg-secondary px-3 py-1 rounded-full tabular-nums">
-                  {invite.clicks === 0 ? "Без ограничений" : `Активаций: ${invite.clicks}`}
-                </span>
-                <span className="bg-warn-bg text-warn px-3 py-1 rounded-full">
-                  до {formatDateTime(invite.expiresAt)}
-                </span>
-              </div>
-
-              {formError && (
-                <p className="rounded-xl bg-err-bg p-2 text-sm text-err">{formError}</p>
-              )}
-
-              <div className="flex justify-end gap-2">
-                {code && (
-                  <button
-                    type="button"
-                    disabled={revokeMutation.isPending}
-                    onClick={() => revokeMutation.mutate(code)}
-                    className="rounded-xl border border-primary px-4 py-2 text-sm transition-colors hover:bg-err-bg hover:text-err disabled:opacity-60"
-                  >
-                    Отозвать
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="rounded-xl bg-accent px-4 py-2 text-sm transition-colors hover:bg-accent/70"
-                >
-                  Создать еще
-                </button>
-              </div>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
-              <label className="flex flex-col gap-1 text-sm">
-                <span className="text-primary">Роль</span>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="cursor-pointer rounded-xl border border-primary bg-bg px-2 py-2"
+
+            <dl className="flex flex-col divide-y divide-line rounded-lg border border-line text-sm">
+              <div className="flex justify-between gap-4 px-4 py-3">
+                <dt className="text-muted">Роль</dt>
+                <dd>{roleLabels[role]}</dd>
+              </div>
+              <div className="flex justify-between gap-4 px-4 py-3">
+                <dt className="text-muted">Активаций</dt>
+                <dd className="tabular-nums">{invite.clicks === 0 ? "Без ограничений" : invite.clicks}</dd>
+              </div>
+              <div className="flex justify-between gap-4 px-4 py-3">
+                <dt className="text-muted">Действует до</dt>
+                <dd className="tabular-nums">{formatDateTime(invite.expiresAt)}</dd>
+              </div>
+            </dl>
+
+            {formError && <Notice>{formError}</Notice>}
+
+            <div className="flex justify-end gap-2">
+              {code && (
+                <button
+                  type="button"
+                  disabled={revokeMutation.isPending}
+                  onClick={() => revokeMutation.mutate(code)}
+                  className="btn btn-secondary hover:text-danger"
                 >
-                  {typedEntries(roleLabels).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
+                  Отозвать
+                </button>
+              )}
+              <button type="button" onClick={resetForm} className="btn btn-primary">
+                Создать ещё
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+            <Field label="Роль">
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value as UserRole)}
+                className="input cursor-pointer"
+              >
+                {typedEntries(roleLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </Field>
+
+            <div className="flex flex-col gap-5 sm:flex-row">
+              <Field label="Срок действия" className="flex-1">
+                <select
+                  value={ttlHours}
+                  onChange={(e) => setTtlHours(Number(e.target.value))}
+                  className="input cursor-pointer"
+                >
+                  {TTL_OPTIONS.map((o) => (
+                    <option key={o.hours} value={o.hours}>{o.label}</option>
                   ))}
                 </select>
-              </label>
+              </Field>
 
-              <div className="flex flex-col sm:flex-row gap-4">
-                <label className="flex flex-1 flex-col gap-1 text-sm">
-                  <span className="text-primary">Срок действия</span>
-                  <select
-                    value={ttlHours}
-                    onChange={(e) => setTtlHours(Number(e.target.value))}
-                    className="cursor-pointer rounded-xl border border-primary bg-bg px-2 py-2"
-                  >
-                    {TTL_OPTIONS.map((o) => (
-                      <option key={o.hours} value={o.hours}>{o.label}</option>
-                    ))}
-                  </select>
-                </label>
+              <Field label="Количество активаций" hint="0 — без ограничений" className="flex-1">
+                <input
+                  type="number"
+                  min={0}
+                  max={1000}
+                  value={clicks}
+                  onChange={(e) => setClicks(e.target.value)}
+                  className="input tabular-nums"
+                />
+              </Field>
+            </div>
 
-                <label className="flex flex-1 flex-col gap-1 text-sm">
-                  <span className="text-primary">Количество активаций</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={1000}
-                    value={clicks}
-                    onChange={(e) => setClicks(e.target.value)}
-                    className="rounded-xl border border-primary bg-bg px-2 py-2 tabular-nums"
-                  />
-                  <span className="text-xs text-primary/60">0 — без ограничений</span>
-                </label>
-              </div>
+            {formError && <Notice>{formError}</Notice>}
 
-              {formError && (
-                <p className="rounded-xl bg-err-bg p-2 text-sm text-err">{formError}</p>
-              )}
-
-              <div className="flex justify-end gap-2">
-                <Dialog.Close asChild>
-                  <button
-                    type="button"
-                    className="rounded-xl border border-primary px-4 py-2 text-sm transition-colors hover:bg-secondary"
-                  >
-                    Отмена
-                  </button>
-                </Dialog.Close>
-
-                <button
-                  type="submit"
-                  disabled={createMutation.isPending}
-                  className="rounded-xl bg-accent px-4 py-2 text-sm transition-colors hover:bg-accent/70 disabled:opacity-60"
-                >
-                  {createMutation.isPending ? "Создание..." : "Создать ссылку"}
-                </button>
-              </div>
-            </form>
-          )}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn btn-secondary" onClick={() => handleOpenChange(false)}>
+                Отмена
+              </button>
+              <button type="submit" disabled={createMutation.isPending} className="btn btn-primary">
+                {createMutation.isPending ? "Создание" : "Создать ссылку"}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+    </>
   );
 };

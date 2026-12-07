@@ -1,15 +1,19 @@
 import api from "@lib/api";
+import type { Unit } from "@lib/types";
 import { units } from "@lib/utils";
 import { CreateIngredientsDialog } from "@widgets/create-ingredients-dialog";
 import { useDebounce } from "@shared/hooks/use-debounce";
 import { useDelayedValue } from "@shared/hooks/use-delayed-value";
+import { Notice } from "@shared/notice";
+import { PageHeader } from "@shared/page-header";
+import { Pager } from "@shared/pager";
+import { SearchInput } from "@shared/search-input";
+import { Spinner } from "@shared/spinner";
 import { Table } from "@shared/table";
 import type { Cell, CellStatus, ColumnConfig } from "@shared/table/model/types";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaBoxes, FaChevronLeft, FaChevronRight, FaCircleNotch, FaSearch } from "react-icons/fa";
 import type { StockItem, StockPage } from "../model/types";
-import type { Unit } from "@lib/types";
 
 const COLUMNS: ColumnConfig[] = [
   { label: "Название", sortable: true, sortKey: "name", align: "left" },
@@ -17,7 +21,7 @@ const COLUMNS: ColumnConfig[] = [
   { label: "Доступно", sortable: true, sortKey: "available", align: "right" },
   { label: "В резерве", sortable: true, sortKey: "reserved", align: "right" },
   { label: "Просрочено", sortable: true, sortKey: "expired", align: "right" },
-  { label: "Ближайший срок", sortable: true, sortKey: "expiry", align: "center" },
+  { label: "Ближайший срок", sortable: true, sortKey: "expiry", align: "left" },
 ];
 
 const LIMIT_OPTIONS = [20, 50, 100];
@@ -53,7 +57,7 @@ const transformStock = (item: StockItem): Cell[] => {
       align: "right",
       status: item.expiredQuantity > 0 ? "low" : undefined,
     },
-    { body: expiry.body, align: "center", status: expiry.status },
+    { body: expiry.body, align: "left", status: expiry.status },
   ];
 };
 
@@ -135,31 +139,21 @@ export const StockTable = () => {
   const showOverlay = isPending && Boolean(data);
 
   return (
-    <div className="flex h-full flex-col min-h-0">
-      <h1 className="bg-accent p-2 text-2xl font-oswald shrink-0 flex gap-2 items-center justify-between">
-        <span>Складские остатки</span>
-        <FaBoxes />
-      </h1>
+    <>
+      <PageHeader
+        title="Складские остатки"
+        meta={data ? data.total : undefined}
+        actions={<CreateIngredientsDialog />}
+      />
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0 p-2">
-        <div className="relative flex-1 min-w-50">
-          <FaSearch
-            size={12}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-primary"
-          />
-          <input
-            type="text"
-            placeholder="Поиск по названию"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full rounded-xl border border-primary bg-bg py-2 pl-9 pr-3 text-sm outline-none focus:border-primary transition-colors"
-          />
-        </div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
+        <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Поиск по названию" />
 
         <select
+          aria-label="Записей на странице"
           value={limit}
           onChange={(e) => setLimit(Number(e.target.value))}
-          className="rounded-xl border border-primary bg-bg px-3 py-2 text-sm cursor-pointer outline-none focus:border-primary"
+          className="input w-auto cursor-pointer"
         >
           {LIMIT_OPTIONS.map((n) => (
             <option key={n} value={n}>
@@ -169,69 +163,37 @@ export const StockTable = () => {
         </select>
       </div>
 
-      <div className="p-2 relative flex-1 min-h-0 overflow-hidden">
+      <div className="relative">
         {showLoader ? (
-          <div className="flex-1 grid place-items-center">
-            <FaCircleNotch size="20" className="animate-spin" />
+          <div className="grid place-items-center p-16">
+            <Spinner />
           </div>
         ) : isError ? (
-          <p className="text-err bg-err-bg p-2 rounded-xl text-center">
-            Не удалось загрузить данные
-          </p>
+          <div className="p-5">
+            <Notice>Не удалось загрузить данные</Notice>
+          </div>
         ) : (
-          <Table
-            columns={COLUMNS}
-            data={rows}
-            sort={sort ?? undefined}
-            onSort={handleSort}
-          />
+          <Table columns={COLUMNS} data={rows} sort={sort ?? undefined} onSort={handleSort} />
         )}
 
         {showOverlay && (
-          <div className="absolute inset-0 z-10 grid place-items-center bg-bg/60 pointer-events-none">
-            <FaCircleNotch size={20} className="animate-spin text-primary" />
+          <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-surface/60">
+            <Spinner />
           </div>
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 shrink-0 p-2 text-sm">
-        <span className="text-primary tabular-nums">
-          {data && data.total > 0 ? (
-            <>
-              Показано {rows.length} из {data.total} | стр. {safePage} из {totalPages}
-              {sort && (
-                <span className="ml-2 text-xs text-primary/60">
-                  (отсортировано по текущей странице)
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="text-primary/60">Нет данных</span>
-          )}
-        </span>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={!data || safePage === 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="grid size-8 place-items-center rounded-lg border border-primary/20 transition-colors hover:bg-secondary disabled:opacity-40 disabled:hover:bg-transparent"
-          >
-            <FaChevronLeft size={12} />
-          </button>
-
-          <button
-            type="button"
-            disabled={!data || safePage === totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="grid size-8 place-items-center rounded-lg border border-primary/20 transition-colors hover:bg-secondary disabled:opacity-40 disabled:hover:bg-transparent"
-          >
-            <FaChevronRight size={12} />
-          </button>
-
-          <CreateIngredientsDialog />
-        </div>
-      </div>
-    </div>
+      <Pager
+        summary={
+          data && data.total > 0
+            ? `Показано ${rows.length} из ${data.total}${sort ? " · сортировка в пределах страницы" : ""}`
+            : "Нет данных"
+        }
+        page={safePage}
+        totalPages={totalPages}
+        busy={!data}
+        onChange={setPage}
+      />
+    </>
   );
 };

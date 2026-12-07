@@ -33,5 +33,6 @@ export interface Delivery {
 export interface CreateDeliveryPayload {
   deliveryNumber: string;
   receivedAt: string;
+  supplyPlanId?: string;
   items: { ingredientId: string; quantity: number; expiresAt: string }[];
 }

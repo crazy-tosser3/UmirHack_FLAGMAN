@@ -1,13 +1,15 @@
-import { PageTitle } from "@shared/page-title"
+import { PageTitle } from "@shared/page-title";
+import { NavLink } from "react-router-dom";
 
-export const NotFoundPage = () => {
-  return (
-    <div className="flex flex-col gap-4 items-center text-center col-span-full">
-      <PageTitle title="404" />
+export const NotFoundPage = () => (
+  <div className="mx-auto flex min-h-[60dvh] max-w-sm flex-col items-center justify-center gap-3 text-center">
+    <PageTitle title="404" />
 
-      <h1 className="font-oswald text-5xl">404</h1>
-      <h2 className="font-manrope text-2xl">Нам не удалось найти эту страницу</h2>
-      <p className="text-primary">Возможно ее больше не существует</p>
-    </div>
-  )
-}
+    <p className="font-display text-5xl font-medium tabular-nums text-faint">404</p>
+    <h1 className="font-display text-xl font-medium">Страница не найдена</h1>
+    <p className="text-sm text-muted">Возможно, её больше не существует или адрес введён с ошибкой</p>
+    <NavLink to="/" className="btn btn-secondary mt-2">
+      На главную
+    </NavLink>
+  </div>
+);

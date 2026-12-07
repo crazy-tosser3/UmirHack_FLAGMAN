@@ -37,3 +37,9 @@ build/
 
 ### Frontend build ###
 src/main/resources/static/
+
+### macOS ###
+.DS_Store
+
+### Логи ###
+*.log

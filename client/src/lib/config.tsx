@@ -1,24 +1,36 @@
-import { DashboardModule, DashboardPage } from "@pages/dashboard";
+import { DashboardPage } from "@pages/dashboard";
 import { AnalyticsPage } from "@pages/dashboard/subpages/analytics";
 import { NotFoundPage } from "@pages/not-found";
 import { ProfilePage } from "@pages/profile";
 import type { IconType } from "react-icons";
-import { FaBoxes, FaChartBar, FaHome } from "react-icons/fa";
-import { Navigate, Route } from "react-router-dom";
+import {
+  LuBookOpen,
+  LuCalendarDays,
+  LuChartColumn,
+  LuClipboardList,
+  LuKeyRound,
+  LuPackagePlus,
+  LuReceipt,
+  LuShieldCheck,
+  LuShoppingCart,
+  LuTruck,
+  LuUtensilsCrossed,
+  LuWarehouse,
+} from "react-icons/lu";
+import { Route } from "react-router-dom";
 import type { UserRole } from "./types";
 import { DishesTable } from "@widgets/dishes-table";
-import { FaPlateWheat } from "react-icons/fa6";
 import { StockTable } from "@widgets/stock-table";
 import { OrdersPage } from "@pages/dashboard/subpages/orders";
 import { AdminPage } from "@pages/dashboard/subpages/admin";
-import { FaReceipt, FaShoppingCart, FaUserShield } from "react-icons/fa";
 import { CreateOrderPage } from "@pages/dashboard/subpages/create-order";
 import { DeliveriesPage } from "@pages/dashboard/subpages/deliveries";
 import { CreateDeliveryPage } from "@pages/dashboard/subpages/create-delivery";
-import { FaTruck, FaTruckLoading } from "react-icons/fa";
+import { SupplyPlansStaffPage } from "@pages/dashboard/subpages/supply-plans";
 import { PageTitle } from "@shared/page-title";
 import { CalendarPage } from "@pages/calendar";
-import { FaCalendarAlt } from "react-icons/fa";
+import { ApiKeysPage, CreatePlanPage, SupplierDocsPage, SupplierPlansPage } from "@pages/dashboard/subpages/supplier";
+import { DashboardIndex } from "@pages/dashboard/ui/DashboardIndex";
 
 interface Page {
   path: string;
@@ -30,7 +42,6 @@ interface DashboardLink {
   role: UserRole[];
   path: string;
   element: React.ReactNode;
-  ico: IconType;
   title: string;
 }
 
@@ -43,167 +54,78 @@ interface Nav {
 interface Navs {
   categoryName: string;
   role: UserRole[];
-  navs: {
-    primary?: Nav[],
-    secondary?: Nav[];
-  };
+  navs: Nav[];
 }
 
 export const dashboardNavigation: DashboardLink[] = [
-  {
-    role: ["employee", "manager", "admin"],
-    path: "dishes",
-    element: <DashboardModule rowSpan={2} colSpan={4}><DishesTable /></DashboardModule>,
-    ico: FaPlateWheat,
-    title: "Блюда"
-  },
-  {
-    role: ["manager", "admin"],
-    path: "stock",
-    element: <DashboardModule rowSpan={2} colSpan={4}><StockTable /></DashboardModule>,
-    ico: FaBoxes,
-    title: "Остатки"
-  },
-  {
-    role: ["manager", "admin"],
-    path: "analytics",
-    element: <DashboardModule rowSpan={2} colSpan={4}><AnalyticsPage /></DashboardModule>,
-    ico: FaChartBar,
-    title: "Аналитика"
-  },
-  {
-    role: ["employee", "manager", "admin"],
-    path: "orders/new",
-    element: <DashboardModule rowSpan={2} colSpan={4}><CreateOrderPage /></DashboardModule>,
-    ico: FaShoppingCart,
-    title: "Новый заказ"
-  },
-  {
-    role: ["manager", "admin"],
-    path: "orders",
-    element: <DashboardModule rowSpan={2} colSpan={4}><OrdersPage /></DashboardModule>,
-    ico: FaReceipt,
-    title: "Заказы"
-  },
-  {
-    role: ["manager", "admin"],
-    path: "deliveries/new",
-    element: <DashboardModule rowSpan={2} colSpan={4}><CreateDeliveryPage /></DashboardModule>,
-    ico: FaTruckLoading,
-    title: "Новая поставка"
-  },
-  {
-    role: ["manager", "admin"],
-    path: "deliveries",
-    element: <DashboardModule rowSpan={2} colSpan={4}><DeliveriesPage /></DashboardModule>,
-    ico: FaTruck,
-    title: "Поставки"
-  },
-  {
-    role: ["admin"],
-    path: "admin",
-    element: <DashboardModule rowSpan={2} colSpan={4}><AdminPage /></DashboardModule>,
-    ico: FaUserShield,
-    title: "Пользователи"
-  }
-]
+  { role: ["employee", "manager", "admin"], path: "dishes", element: <DishesTable />, title: "Блюда" },
+  { role: ["manager", "admin"], path: "stock", element: <StockTable />, title: "Остатки" },
+  { role: ["manager", "admin"], path: "analytics", element: <AnalyticsPage />, title: "Аналитика" },
+  { role: ["employee", "manager", "admin"], path: "orders/new", element: <CreateOrderPage />, title: "Новый заказ" },
+  { role: ["manager", "admin"], path: "orders", element: <OrdersPage />, title: "Заказы" },
+  { role: ["manager", "admin"], path: "deliveries/new", element: <CreateDeliveryPage />, title: "Новая поставка" },
+  { role: ["manager", "admin"], path: "deliveries", element: <DeliveriesPage />, title: "Поставки" },
+  { role: ["manager", "admin"], path: "supply-plans", element: <SupplyPlansStaffPage />, title: "Заявки поставщиков" },
+  { role: ["admin"], path: "admin", element: <AdminPage />, title: "Пользователи" },
+  { role: ["supplier"], path: "supplier/plans", element: <SupplierPlansPage />, title: "Мои заявки" },
+  { role: ["supplier"], path: "supplier/plans/new", element: <CreatePlanPage />, title: "Новая заявка" },
+  { role: ["supplier"], path: "supplier/api-keys", element: <ApiKeysPage />, title: "API-ключи" },
+  { role: ["supplier"], path: "supplier/docs", element: <SupplierDocsPage />, title: "Документация API" },
+];
 
 export const pages: Page[] = [
- {
-  path: "/dashboard",
-  nested: (
-    <>
-      <Route index element={<Navigate to={dashboardNavigation[0].path} replace />} />
-      {dashboardNavigation.map((s) => (
-        <Route key={s.path} path={s.path} element={<><PageTitle title={s.title} />{s.element}</>} />
-      ))}
-      <Route path="*" element={<NotFoundPage />} />
-    </>
-  ),
-  element: <DashboardPage />
- },
- {
-  path: "/profile",
-  element: <ProfilePage />
- },
- {
-  path: "/calendar",
-  element: <CalendarPage />
- }
-]
+  {
+    path: "/dashboard",
+    nested: (
+      <>
+        <Route index element={<DashboardIndex />} />
+        {dashboardNavigation.map((s) => (
+          <Route key={s.path} path={s.path} element={<><PageTitle title={s.title} />{s.element}</>} />
+        ))}
+        <Route path="*" element={<NotFoundPage />} />
+      </>
+    ),
+    element: <DashboardPage />,
+  },
+  { path: "/profile", element: <ProfilePage /> },
+  { path: "/calendar", element: <CalendarPage /> },
+];
 
 export const navigation: Navs[] = [
   {
+    categoryName: "Поставки",
+    role: ["supplier"],
+    navs: [
+      { title: "Мои заявки", ico: LuClipboardList, path: "/dashboard/supplier/plans" },
+      { title: "Новая заявка", ico: LuPackagePlus, path: "/dashboard/supplier/plans/new" },
+      { title: "API-ключи", ico: LuKeyRound, path: "/dashboard/supplier/api-keys" },
+      { title: "Документация", ico: LuBookOpen, path: "/dashboard/supplier/docs" },
+    ],
+  },
+  {
     categoryName: "Данные",
     role: ["employee", "manager", "admin"],
-    navs: {
-      primary: [
-        {
-          title: "Главная",
-          ico: FaHome,
-          path: "/dashboard"
-        }
-      ],
-      secondary: [
-        {
-          title: "Блюда",
-          ico: FaPlateWheat,
-          path: "/dashboard/dishes"
-        },
-        {
-          title: "Новый заказ",
-          ico: FaShoppingCart,
-          path: "/dashboard/orders/new"
-        }
-      ]
-    }
+    navs: [
+      { title: "Блюда", ico: LuUtensilsCrossed, path: "/dashboard/dishes" },
+      { title: "Новый заказ", ico: LuShoppingCart, path: "/dashboard/orders/new" },
+    ],
   },
   {
     categoryName: "Управление",
     role: ["manager", "admin"],
-    navs: {
-      primary: [
-        {
-          title: "Аналитика",
-          ico: FaChartBar,
-          path: "/dashboard/analytics"
-        },
-        {
-          title: "Календарь",
-          ico: FaCalendarAlt,
-          path: "/calendar"
-        },
-      ],
-      secondary: [
-        {
-          title: "Остатки",
-          ico: FaBoxes,
-          path: "/dashboard/stock"
-        },
-        {
-          title: "Заказы",
-          ico: FaReceipt,
-          path: "/dashboard/orders"
-        },
-        {
-          title: "Поставки",
-          ico: FaTruck,
-          path: "/dashboard/deliveries"
-        },
-      ]
-    }
+    navs: [
+      { title: "Аналитика", ico: LuChartColumn, path: "/dashboard/analytics" },
+      { title: "Календарь", ico: LuCalendarDays, path: "/calendar" },
+      { title: "Остатки", ico: LuWarehouse, path: "/dashboard/stock" },
+      { title: "Заказы", ico: LuReceipt, path: "/dashboard/orders" },
+      { title: "Поставки", ico: LuTruck, path: "/dashboard/deliveries" },
+      { title: "Заявки поставщиков", ico: LuClipboardList, path: "/dashboard/supply-plans" },
+      { title: "Новая поставка", ico: LuPackagePlus, path: "/dashboard/deliveries/new" },
+    ],
   },
   {
     categoryName: "Администрирование",
     role: ["admin"],
-    navs: {
-      primary: [
-        {
-          title: "Пользователи",
-          ico: FaUserShield,
-          path: "/dashboard/admin"
-        }
-      ]
-    }
-  }
-]
+    navs: [{ title: "Пользователи", ico: LuShieldCheck, path: "/dashboard/admin" }],
+  },
+];

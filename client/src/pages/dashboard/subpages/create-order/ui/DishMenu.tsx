@@ -1,12 +1,16 @@
 import api from "@lib/api";
+import { ico } from "@lib/icon";
 import { cn } from "@lib/utils";
 import { useDebounce } from "@shared/hooks/use-debounce";
 import { useDelayedValue } from "@shared/hooks/use-delayed-value";
+import { Notice } from "@shared/notice";
+import { SearchInput } from "@shared/search-input";
+import { Spinner } from "@shared/spinner";
+import { StatusTag } from "@shared/status-tag";
 import type { Dish, DishesPage } from "@shared/table";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaCircleNotch, FaSearch } from "react-icons/fa";
-import { FaPlus } from "react-icons/fa6";
+import { LuPlus } from "react-icons/lu";
 import { isManualStop, type StopListData } from "../../../ui/StopList/model/types";
 
 interface DishAvailability {
@@ -59,29 +63,20 @@ export const DishMenu = ({ cart, onAdd }: DishMenuProps) => {
   };
 
   return (
-    <div className="flex flex-col gap-2 min-h-0 h-full">
-      <div className="relative shrink-0">
-        <FaSearch size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-primary" />
-        <input
-          type="text"
-          placeholder="Поиск блюда"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          className="w-full rounded-xl border border-primary bg-bg py-2 pl-9 pr-3 text-sm outline-none"
-        />
-      </div>
+    <div className="flex min-h-0 flex-col gap-3">
+      <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Поиск блюда" className="flex-none" />
 
-      <div className="flex-1 min-h-0 overflow-auto">
+      <div className="max-h-[32rem] min-h-48 overflow-auto">
         {showLoader ? (
-          <div className="h-full grid place-items-center">
-            <FaCircleNotch size="20" className="animate-spin" />
+          <div className="grid h-48 place-items-center">
+            <Spinner />
           </div>
         ) : isError ? (
-          <p className="text-err bg-err-bg p-2 rounded-xl text-center">Не удалось загрузить меню</p>
+          <Notice>Не удалось загрузить меню</Notice>
         ) : data && data.items.length === 0 ? (
-          <p className="p-8 text-center text-sm text-primary">Ничего не найдено</p>
+          <p className="p-10 text-center text-sm text-muted">Ничего не найдено</p>
         ) : (
-          <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {data?.items.map((dish) => {
               const info = availability.get(dish.id);
               const count = cart[dish.id] ?? 0;
@@ -94,29 +89,29 @@ export const DishMenu = ({ cart, onAdd }: DishMenuProps) => {
                     title={partial ? `Нет в наличии: ${info.missing.map((m) => m.name).join(", ")}` : undefined}
                     onClick={() => handleAdd(dish)}
                     className={cn(
-                      "w-full h-full text-left p-2 rounded-lg border border-primary flex items-center gap-2 transition-colors hover:bg-secondary active:scale-95 disabled:opacity-50 disabled:hover:bg-transparent disabled:active:scale-100 disabled:cursor-not-allowed",
-                      partial && "border-warn",
-                      count > 0 && "border-accent bg-accent/20",
+                      "flex h-full w-full items-center gap-3 rounded-lg border border-line px-3 py-2.5 text-left transition-colors hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
+                      partial && "border-warn-dot",
+                      count > 0 && "border-accent bg-accent-soft hover:bg-accent-soft",
                     )}
                   >
-                    <span className="flex-1 min-w-0">
-                      <span className="block font-manrope truncate">{dish.name}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">{dish.name}</span>
                       {partial ? (
-                        <span className="block text-xs text-warn truncate">
+                        <span className="block truncate text-xs text-warn">
                           без: {info.missing.map((m) => m.name.toLowerCase()).join(", ")}
                         </span>
                       ) : (
-                        <span className="block text-xs text-primary truncate">
+                        <span className="block truncate text-xs text-muted">
                           {dish.ingredients.map((i) => i.ingredientName).join(", ")}
                         </span>
                       )}
                     </span>
                     {info?.blocked ? (
-                      <span className="shrink-0 text-xs bg-err-bg text-err px-2 py-0.5 rounded-full">Стоп</span>
+                      <StatusTag tone="danger" className="shrink-0">Стоп</StatusTag>
                     ) : count > 0 ? (
-                      <span className="shrink-0 text-xs bg-accent px-2 py-0.5 rounded-full tabular-nums">× {count}</span>
+                      <span className="shrink-0 text-sm tabular-nums text-accent-ink">× {count}</span>
                     ) : (
-                      <FaPlus size={12} className="shrink-0 text-primary" />
+                      <LuPlus {...ico} className="shrink-0 text-faint" />
                     )}
                   </button>
                 </li>

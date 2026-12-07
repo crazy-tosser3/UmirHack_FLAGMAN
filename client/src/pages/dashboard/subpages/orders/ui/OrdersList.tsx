@@ -1,17 +1,20 @@
 import api from "@lib/api";
+import { ico } from "@lib/icon";
 import { useDelayedValue } from "@shared/hooks/use-delayed-value";
+import { Notice } from "@shared/notice";
+import { Pager } from "@shared/pager";
+import { Spinner } from "@shared/spinner";
 import { Table } from "@shared/table";
 import type { Cell, ColumnConfig } from "@shared/table/model/types";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaChevronLeft, FaChevronRight, FaCircleNotch } from "react-icons/fa";
-import { FaEye } from "react-icons/fa6";
+import { LuEye } from "react-icons/lu";
 import type { OrderListItem, OrdersPage, OrderStatus } from "../model/types";
 import { OrderDetailsDialog } from "./OrderDetailsDialog";
 
 const COLUMNS: ColumnConfig[] = [
   { label: "Заказ", align: "left" },
-  { label: "Статус", align: "center" },
+  { label: "Статус", align: "left" },
   { label: "Позиций", align: "right" },
   { label: "Принят", align: "right" },
   { label: "", align: "center" },
@@ -21,7 +24,7 @@ const LIMIT = 20;
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   confirmed: "Принят",
-  cancelled: "Отменен",
+  cancelled: "Отменён",
 };
 
 const transformOrder = (order: OrderListItem, onOpen: (id: string) => void): Cell[] => [
@@ -29,7 +32,7 @@ const transformOrder = (order: OrderListItem, onOpen: (id: string) => void): Cel
   {
     body: STATUS_LABELS[order.status] ?? order.status,
     status: order.status === "confirmed" ? "high" : "low",
-    align: "center",
+    align: "left",
   },
   { body: order.itemsCount, align: "right" },
   {
@@ -46,10 +49,11 @@ const transformOrder = (order: OrderListItem, onOpen: (id: string) => void): Cel
       <button
         type="button"
         title="Состав заказа"
+        aria-label="Состав заказа"
         onClick={() => onOpen(order.id)}
-        className="grid size-8 place-items-center rounded-lg border border-primary transition-colors hover:bg-secondary mx-auto"
+        className="btn btn-ghost btn-icon btn-sm"
       >
-        <FaEye size={12} />
+        <LuEye {...ico} />
       </button>
     ),
     align: "center",
@@ -83,70 +87,49 @@ export const OrdersList = () => {
   const showOverlay = isFetching && Boolean(data);
 
   return (
-    <div className="flex flex-col gap-2 h-full min-h-0">
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <h2 className="font-manrope text-lg">Последние заказы</h2>
+    <>
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
         <select
+          aria-label="Фильтр по статусу"
           value={status}
           onChange={(e) => setStatus(e.target.value as OrderStatus | "")}
-          className="rounded-xl border border-primary bg-bg px-3 py-1 text-sm cursor-pointer outline-none"
+          className="input w-auto cursor-pointer"
         >
-          <option value="">Все</option>
+          <option value="">Все заказы</option>
           <option value="confirmed">Принятые</option>
-          <option value="cancelled">Отмененные</option>
+          <option value="cancelled">Отменённые</option>
         </select>
       </div>
 
-      <div className="relative flex-1 min-h-48 overflow-hidden">
+      <div className="relative">
         {showLoader ? (
-          <div className="h-full grid place-items-center">
-            <FaCircleNotch size="20" className="animate-spin" />
+          <div className="grid place-items-center p-16">
+            <Spinner />
           </div>
         ) : isError ? (
-          <p className="text-err bg-err-bg p-2 rounded-xl text-center">
-            Не удалось загрузить заказы
-          </p>
+          <div className="p-5">
+            <Notice>Не удалось загрузить заказы</Notice>
+          </div>
         ) : (
           <Table columns={COLUMNS} data={rows} />
         )}
 
         {showOverlay && (
-          <div className="absolute inset-0 z-10 grid place-items-center bg-bg/60 pointer-events-none">
-            <FaCircleNotch size={20} className="animate-spin text-primary" />
+          <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-surface/60">
+            <Spinner />
           </div>
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 shrink-0 text-sm">
-        <span className="text-primary tabular-nums">
-          {data && data.total > 0 ? (
-            <>Всего {data.total} | стр. {safePage} из {totalPages}</>
-          ) : (
-            <span className="text-primary/60">Нет данных</span>
-          )}
-        </span>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={!data || safePage === 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="grid size-8 place-items-center rounded-lg border border-primary/20 transition-colors hover:bg-secondary disabled:opacity-40 disabled:hover:bg-transparent"
-          >
-            <FaChevronLeft size={12} />
-          </button>
-          <button
-            type="button"
-            disabled={!data || safePage === totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="grid size-8 place-items-center rounded-lg border border-primary/20 transition-colors hover:bg-secondary disabled:opacity-40 disabled:hover:bg-transparent"
-          >
-            <FaChevronRight size={12} />
-          </button>
-        </div>
-      </div>
+      <Pager
+        summary={data && data.total > 0 ? `Всего ${data.total}` : "Нет данных"}
+        page={safePage}
+        totalPages={totalPages}
+        busy={!data}
+        onChange={setPage}
+      />
 
       <OrderDetailsDialog orderId={openedId} onClose={() => setOpenedId(null)} />
-    </div>
+    </>
   );
 };

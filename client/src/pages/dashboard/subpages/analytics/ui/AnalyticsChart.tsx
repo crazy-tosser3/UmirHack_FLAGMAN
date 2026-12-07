@@ -1,8 +1,10 @@
 import api from "@lib/api";
+import { cn } from "@lib/utils";
 import { useDelayedValue } from "@shared/hooks/use-delayed-value";
+import { Notice } from "@shared/notice";
+import { Spinner } from "@shared/spinner";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { ComponentType } from "react";
-import { FaCircleNotch } from "react-icons/fa";
 
 interface AnalyticsChartProps<T> {
   path: string;
@@ -24,22 +26,14 @@ export const AnalyticsChart = <T,>({ path, params, Chart }: AnalyticsChartProps<
 
   if (showLoader || isPending) {
     return (
-      <div className="flex-1 grid place-items-center">
-        {showLoader && <FaCircleNotch size="20" className="animate-spin" />}
-      </div>
+      <div className="grid min-h-64 place-items-center">{showLoader && <Spinner />}</div>
     );
   }
 
-  if (isError) {
-    return (
-      <p className="text-err bg-err-bg p-2 rounded-xl text-center shrink-0">
-        Не удалось загрузить данные
-      </p>
-    );
-  }
+  if (isError) return <Notice>Не удалось загрузить данные</Notice>;
 
   return (
-    <div className={isFetching ? "opacity-60 transition-opacity" : "transition-opacity"}>
+    <div className={cn("transition-opacity", isFetching && "opacity-60")}>
       <Chart data={data} />
     </div>
   );

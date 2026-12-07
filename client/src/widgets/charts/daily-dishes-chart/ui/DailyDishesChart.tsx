@@ -4,6 +4,7 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { ChartEmpty, ChartTooltip } from "../../shared";
+import { AXIS_TICK, BAR, CURSOR, GRID, LEGEND_STYLE } from "../../shared/theme";
 import type { DailyDishes } from "../model/types";
 
 const ROW_HEIGHT = 44;
@@ -22,15 +23,11 @@ export const DailyDishesChart = ({ data }: { data: DailyDishes }) => {
   );
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex gap-2 flex-wrap">
-        <span className="bg-secondary px-3 py-1 rounded-full tabular-nums">
-          Порций: {data.totalPortions}
-        </span>
-        <span className="bg-secondary px-3 py-1 rounded-full tabular-nums">
-          Заказов: {data.totalOrders}
-        </span>
-      </div>
+    <div className="flex flex-col gap-4">
+      <p className="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums text-muted">
+        <span>Порций: <b className="font-medium text-fg">{data.totalPortions}</b></span>
+        <span>Заказов: <b className="font-medium text-fg">{data.totalOrders}</b></span>
+      </p>
 
       {chartData.length === 0 ? (
         <ChartEmpty text="За выбранный день продаж нет" />
@@ -38,38 +35,14 @@ export const DailyDishesChart = ({ data }: { data: DailyDishes }) => {
         <div className="w-full" style={{ height: Math.max(chartData.length * ROW_HEIGHT + 60, 200) }}>
           <ResponsiveContainer>
             <BarChart data={chartData} layout="vertical" barGap={2} margin={{ left: 8, right: 16 }}>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                horizontal={false}
-                stroke="var(--primary)"
-                strokeOpacity={0.15}
-              />
-              <XAxis
-                type="number"
-                allowDecimals={false}
-                tick={{ fill: "var(--text)", fontSize: 12 }}
-                tickLine={false}
-                axisLine={false}
-              />
-              <YAxis
-                type="category"
-                dataKey="name"
-                width={140}
-                interval={0}
-                tick={{ fill: "var(--text)", fontSize: 12 }}
-                tickLine={false}
-                axisLine={false}
-              />
-              <Tooltip
-                content={ChartTooltip}
-                cursor={{ fill: "var(--primary)", fillOpacity: 0.06 }}
-              />
-              <Legend wrapperStyle={{ fontSize: 13 }} />
+              <CartesianGrid {...GRID} horizontal={false} />
+              <XAxis type="number" allowDecimals={false} tick={AXIS_TICK} tickLine={false} axisLine={false} />
+              <YAxis type="category" dataKey="name" width={140} interval={0} tick={AXIS_TICK} tickLine={false} axisLine={false} />
+              <Tooltip content={ChartTooltip} cursor={CURSOR} />
+              <Legend wrapperStyle={LEGEND_STYLE} />
 
-              <Bar dataKey="portions" name="Порций"
-                   fill="var(--primary)" radius={[0, 4, 4, 0]} maxBarSize={16} />
-              <Bar dataKey="orders" name="Заказов"
-                   fill="var(--accent)" radius={[0, 4, 4, 0]} maxBarSize={16} />
+              <Bar dataKey="portions" name="Порций" fill={BAR.accent} radius={[0, 4, 4, 0]} maxBarSize={16} />
+              <Bar dataKey="orders" name="Заказов" fill={BAR.neutral} radius={[0, 4, 4, 0]} maxBarSize={16} />
             </BarChart>
           </ResponsiveContainer>
         </div>

@@ -1,20 +1,25 @@
 import api from "@lib/api";
+import { ico } from "@lib/icon";
 import { useDebounce } from "@shared/hooks/use-debounce";
 import { useDelayedValue } from "@shared/hooks/use-delayed-value";
+import { Notice } from "@shared/notice";
+import { PageHeader } from "@shared/page-header";
+import { Pager } from "@shared/pager";
+import { SearchInput } from "@shared/search-input";
+import { Spinner } from "@shared/spinner";
 import { Table } from "@shared/table";
 import type { Cell, ColumnConfig } from "@shared/table/model/types";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaChevronLeft, FaChevronRight, FaCircleNotch, FaSearch, FaTruck } from "react-icons/fa";
-import { FaEye, FaPlus } from "react-icons/fa6";
+import { LuEye, LuPlus } from "react-icons/lu";
 import { NavLink } from "react-router-dom";
 import type { DeliveriesList, DeliveryListItem } from "../model/types";
 import { DeliveryDetailsDialog } from "./DeliveryDetailsDialog";
 
 const COLUMNS: ColumnConfig[] = [
   { label: "Номер", align: "left" },
-  { label: "Принята", align: "center" },
-  { label: "Статус", align: "center" },
+  { label: "Принята", align: "left" },
+  { label: "Статус", align: "left" },
   { label: "Позиций", align: "right" },
   { label: "", align: "center" },
 ];
@@ -57,12 +62,12 @@ export const DeliveriesPage = () => {
         hour: "2-digit",
         minute: "2-digit",
       }),
-      align: "center",
+      align: "left",
     },
     {
       body: STATUS_LABELS[delivery.status.toLowerCase()] ?? delivery.status,
       status: "high",
-      align: "center",
+      align: "left",
     },
     { body: delivery.itemsCount, align: "right" },
     {
@@ -70,10 +75,11 @@ export const DeliveriesPage = () => {
         <button
           type="button"
           title="Состав поставки"
+          aria-label="Состав поставки"
           onClick={() => setOpenedId(delivery.id)}
-          className="grid size-8 place-items-center rounded-lg border border-primary transition-colors hover:bg-secondary mx-auto"
+          className="btn btn-ghost btn-icon btn-sm"
         >
-          <FaEye size={12} />
+          <LuEye {...ico} />
         </button>
       ),
       align: "center",
@@ -87,28 +93,26 @@ export const DeliveriesPage = () => {
   const showOverlay = isFetching && Boolean(data);
 
   return (
-    <div className="flex h-full flex-col min-h-0">
-      <h1 className="bg-accent p-2 text-2xl font-oswald shrink-0 flex gap-2 items-center justify-between">
-        <span>Поставки</span>
-        <FaTruck />
-      </h1>
+    <>
+      <PageHeader
+        title="Поставки"
+        meta={data ? data.total : undefined}
+        actions={
+          <NavLink to="/dashboard/deliveries/new" className="btn btn-primary btn-sm">
+            <LuPlus {...ico} />
+            Новая поставка
+          </NavLink>
+        }
+      />
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0 p-2">
-        <div className="relative flex-1 min-w-50">
-          <FaSearch size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-primary" />
-          <input
-            type="text"
-            placeholder="Поиск по номеру поставки"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full rounded-xl border border-primary bg-bg py-2 pl-9 pr-3 text-sm outline-none"
-          />
-        </div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
+        <SearchInput value={searchInput} onChange={setSearchInput} placeholder="Поиск по номеру поставки" />
 
         <select
+          aria-label="Записей на странице"
           value={limit}
           onChange={(e) => setLimit(Number(e.target.value))}
-          className="rounded-xl border border-primary bg-bg px-3 py-2 text-sm cursor-pointer outline-none"
+          className="input w-auto cursor-pointer"
         >
           {LIMIT_OPTIONS.map((n) => (
             <option key={n} value={n}>
@@ -118,63 +122,35 @@ export const DeliveriesPage = () => {
         </select>
       </div>
 
-      <div className="p-2 relative flex-1 min-h-0 overflow-hidden">
+      <div className="relative">
         {showLoader ? (
-          <div className="h-full grid place-items-center">
-            <FaCircleNotch size="20" className="animate-spin" />
+          <div className="grid place-items-center p-16">
+            <Spinner />
           </div>
         ) : isError ? (
-          <p className="text-err bg-err-bg p-2 rounded-xl text-center">
-            Не удалось загрузить поставки
-          </p>
+          <div className="p-5">
+            <Notice>Не удалось загрузить поставки</Notice>
+          </div>
         ) : (
           <Table columns={COLUMNS} data={rows} />
         )}
 
         {showOverlay && (
-          <div className="absolute inset-0 z-10 grid place-items-center bg-bg/60 pointer-events-none">
-            <FaCircleNotch size={20} className="animate-spin text-primary" />
+          <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-surface/60">
+            <Spinner />
           </div>
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 shrink-0 p-2 text-sm">
-        <span className="text-primary tabular-nums">
-          {data && data.total > 0 ? (
-            <>Показано {rows.length} из {data.total} | стр. {safePage} из {totalPages}</>
-          ) : (
-            <span className="text-primary/60">Нет данных</span>
-          )}
-        </span>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={!data || safePage === 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="grid size-8 place-items-center rounded-lg border border-primary/20 transition-colors hover:bg-secondary disabled:opacity-40 disabled:hover:bg-transparent"
-          >
-            <FaChevronLeft size={12} />
-          </button>
-          <button
-            type="button"
-            disabled={!data || safePage === totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="grid size-8 place-items-center rounded-lg border border-primary/20 transition-colors hover:bg-secondary disabled:opacity-40 disabled:hover:bg-transparent"
-          >
-            <FaChevronRight size={12} />
-          </button>
-          <NavLink
-            to="/dashboard/deliveries/new"
-            title="Новая поставка"
-            className="grid bg-accent size-8 place-items-center rounded-lg transition-colors hover:bg-accent/70"
-          >
-            <FaPlus size={12} />
-          </NavLink>
-        </div>
-      </div>
+      <Pager
+        summary={data && data.total > 0 ? `Показано ${rows.length} из ${data.total}` : "Нет данных"}
+        page={safePage}
+        totalPages={totalPages}
+        busy={!data}
+        onChange={setPage}
+      />
 
       <DeliveryDetailsDialog deliveryId={openedId} onClose={() => setOpenedId(null)} />
-    </div>
+    </>
   );
 };

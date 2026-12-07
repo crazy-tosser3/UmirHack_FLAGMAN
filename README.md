@@ -2,7 +2,7 @@
 
 Pantry следит за остатками ингредиентов, сроками годности партий и доступностью блюд. Каждый заказ списывает ингредиенты со склада, а блюда, для которых чего-то не хватает, автоматически попадают в стоп-лист. Менеджеры видят прогнозы закупок, аналитику и календарь сроков, получают обновления в реальном времени и могут работать через Telegram-бота.
 
-Проект сделан на хакатоне UmirHack (команда «Флагман»).
+Проект сделан на хакатоне UmirHack (команда "Bit&Byte").
 
 ## Содержание
 
@@ -10,6 +10,7 @@ Pantry следит за остатками ингредиентов, срока
 - [Архитектура](#архитектура)
 - [Стек](#стек)
 - [Структура репозитория](#структура-репозитория)
+- [Документация для разработчика](#документация-для-разработчика)
 - [Быстрый старт](#быстрый-старт)
 - [Переменные окружения](#переменные-окружения)
 - [Роли и доступ](#роли-и-доступ)
@@ -32,6 +33,7 @@ Pantry следит за остатками ингредиентов, срока
 | Аналитика | Продажи и расход за день, списания, дефициты, прогноз стоп-листа, рекомендации по закупкам |
 | Календарь | Сроки годности партий, принятые поставки и даты, к которым нужна закупка |
 | Пользователи | Регистрация только по приглашению, роли, блокировка, вход по паролю или через Telegram |
+| Поставщики | Отдельный аккаунт, самовыпуск API-ключей `pantry-<UUID4>`, заявки «что и когда собираюсь привезти» |
 | Реальное время | SSE-поток событий: интерфейс обновляется сам при заказах, поставках и изменениях стоп-листа |
 
 ## Архитектура
@@ -43,7 +45,7 @@ flowchart LR
     end
 
     subgraph Server["Spring Boot (src/)"]
-        Static["Раздача SPA<br/>SpaConfig"]
+        Static["Раздача SPA<br/>SpaWebConfig"]
         API["REST API<br/>/api/v1/**"]
         SSE["SSE<br/>/api/v1/events"]
         Jobs["Фоновые задачи<br/>ExpiryMonitor, EventSimulator"]
@@ -89,38 +91,58 @@ flowchart LR
 │       ├── widgets/            крупные блоки: header, таблицы, графики, диалоги, Telegram-вход
 │       ├── shared/             auth, хуки, таблица, тосты, SSE, кнопка «Наверх»
 │       └── lib/                api-клиент, типы, утилиты, конфиг навигации
-├── src/main/java/.../UmirHack_Flagman/
-│   ├── auth/                   регистрация, вход, JWT, refresh, приглашения, админка пользователей
+├── src/main/java/com/bitbyte/pantry/
+│   ├── config/                 общая конфигурация Spring: CORS, интерсептор, SPA, async, Argon2
+│   ├── common/                 ApiPaths, ошибки, PageResponse, идемпотентность, транзакции, утилиты
+│   ├── auth/                   вход, JWT, refresh, приглашения, пользователи, роли
 │   ├── catalog/                ингредиенты и блюда
 │   ├── inventory/              поставки, партии, остатки, движения склада, контроль сроков
 │   ├── orders/                 заказы, списание, дефициты
 │   ├── menu/                   стоп-лист и горячие предложения
 │   ├── analytics/              отчёты и прогнозы
-│   ├── events/                 SSE-рассылка событий
+│   ├── events/                 внутренние события и SSE-рассылка
 │   ├── telegram/               бот и проверка подписи Telegram Login
-│   ├── demo/                   демо-данные и симулятор событий
-│   └── common/                 ошибки, пагинация, идемпотентность, CORS, раздача SPA
+│   └── demo/                   демо-данные и симулятор событий
 ├── src/main/resources/
 │   ├── application.properties
 │   ├── db/migration/           миграции Flyway
 │   └── static/                 собранный фронтенд (генерируется, в git не хранится)
-├── src/test/                   интеграционные тесты на Testcontainers
+├── src/test/                   интеграционные тесты на Testcontainers + unit-тесты утилит
+├── docs/                       документация по архитектуре и разработке
 ├── scripts/                    симулятор работы ресторана через API
 ├── postman/                    коллекция запросов
+├── compose.yaml                PostgreSQL + Redis для локальной разработки
 └── Dockerfile
 ```
+
+## Документация для разработчика
+
+Подробное описание кодовой базы — в каталоге [`docs/`](docs/README.md):
+
+| Документ | О чём |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | Архитектура, модули, транзакции, события, складская логика |
+| [docs/project-structure.md](docs/project-structure.md) | Пакеты, слои, правила именования, куда добавлять код |
+| [docs/development.md](docs/development.md) | Запуск, окружение, тесты, сборка, типовые задачи |
+| [docs/api.md](docs/api.md) | Справочник REST API, ошибки, SSE |
+| [docs/data-model.md](docs/data-model.md) | Сущности, таблицы, миграции, инварианты |
+| [docs/code-style.md](docs/code-style.md) | Соглашения по коду |
+| [docs/refactoring.md](docs/refactoring.md) | Карта изменений после рефакторинга |
+
+Базовый пакет: `com.bitbyte.pantry`. Внутри каждой предметной области —
+слои `controller` → `service` → `repository` и пакеты `entity`, `dto`,
+`config`, `model`, `projection`.
 
 ## Быстрый старт
 
 ### 1. PostgreSQL и Redis
 
 ```bash
-docker run --name UmirHack -p 5432:5432 -e POSTGRES_DB=UmirFlagman -e POSTGRES_USER=admin -e POSTGRES_PASSWORD=123456 -d postgres
+docker compose up -d
 ```
 
-```bash
-docker run --name UmirHackRedis -p 6379:6379 -d redis:7
-```
+Это поднимет PostgreSQL (`5432`) и Redis (`6379`) с параметрами из `compose.yaml`.
+Остановить: `docker compose down`; удалить данные: `docker compose down -v`.
 
 ### 2. Настройки
 
@@ -128,7 +150,7 @@ docker run --name UmirHackRedis -p 6379:6379 -d redis:7
 cp .env.example .env
 ```
 
-Бэкенд сам читает `.env` из текущей директории (`spring.config.import=optional:file:.env`). Переменные окружения ОС важнее значений из файла.
+Для сборки нужен JDK 25. Бэкенд сам читает `.env` из текущей директории (`spring.config.import=optional:file:.env`). Переменные окружения ОС важнее значений из файла.
 
 Фронтенду нужен ID Telegram-бота для кнопки входа:
 
@@ -178,6 +200,7 @@ npm --prefix client run build:backend
 | `REFRESH_TOKEN_TTL` | `30d` | Время жизни refresh-токена |
 | `AUTH_COOKIE_SECURE` | `false` | Флаг `Secure` у refresh-cookie. По `http` (кроме `localhost`) должен быть `false`, иначе браузер не сохранит cookie |
 | `AUTH_COOKIE_SAME_SITE` | `Lax` | `SameSite` у refresh-cookie |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:5173` | Origins фронтенда для CORS (список через запятую) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | — | Первый администратор, создаётся при старте |
 | `SEED_ENABLED` | `true` | Загрузка демо-меню, ингредиентов и поставок |
 | `SIMULATOR_ENABLED` | `false` | Встроенный генератор событий раз в 5 секунд |
@@ -204,12 +227,13 @@ npm --prefix client run build:backend
 | Сотрудник | `employee` | Меню и блюда, приём заказов, стоп-лист и горячие предложения (просмотр) |
 | Менеджер | `manager` | Всё, что сотруднику, плюс склад, поставки, список заказов, аналитика, календарь, ручной стоп-лист, вход через Telegram |
 | Администратор | `admin` | Всё, что менеджеру, плюс пользователи, приглашения, создание ингредиентов и блюд |
+| Поставщик | `supplier` | Свой API-ключ и заявки на поставку через `/supplier/**` и `/supply/**` |
 
-В таблицах API: **все** — любой авторизованный пользователь, **staff** — `manager` и `admin`, **admin** — только `admin`, **публичный** — без токена.
+В таблицах API: **все** — любой авторизованный пользователь, **staff** — `manager` и `admin`, **admin** — только `admin`, **supplier** — поставщик (JWT или `X-API-Key: pantry-...`), **публичный** — без токена.
 
 ## API
 
-Базовый путь: `/api/v1`. Формат — JSON. Авторизация — заголовок `Authorization: Bearer <accessToken>`. Списки постраничные: параметры `page` (с 1) и `limit` (1–100, по умолчанию 20), в ответе `items`, `page`, `limit`, `total`.
+Базовый путь: `/api/v1`. Формат — JSON. Авторизация — заголовок `Authorization: Bearer <accessToken>` (для поставщика также `X-API-Key: pantry-<UUID4>`). Списки постраничные: параметры `page` (с 1) и `limit` (1–100, по умолчанию 20), в ответе `items`, `page`, `limit`, `total`.
 
 ```mermaid
 flowchart TB
@@ -218,6 +242,7 @@ flowchart TB
     API --> ADMIN["/admin/users<br/>пользователи и приглашения"]
     API --> CAT["/ingredients, /dishes<br/>справочники"]
     API --> INV["/deliveries, /stock<br/>поставки и склад"]
+    API --> SUP["/supplier, /supply<br/>поставщики и их заявки"]
     API --> ORD["/orders<br/>заказы"]
     API --> MENU["/stop-list, /offers<br/>доступность блюд"]
     API --> AN["/analytics<br/>отчёты и прогнозы"]
@@ -380,6 +405,38 @@ sequenceDiagram
     API-->>M: 201 {id, items: [{batchId, receivedQuantity, expiresAt}]}
     API-)SSE: delivery.created, stock.updated
     API-)SSE: stop-list.updated (если блюда вернулись), offers.updated
+```
+
+### Поставщики
+
+Регистрация — по приглашению администратора с `role: supplier`. Дальше
+поставщик сам выпускает API-ключ; менеджер не участвует.
+
+| Метод | Путь | Доступ | Описание |
+|---|---|---|---|
+| GET | `/supplier/api-keys` | supplier | Активные ключи |
+| POST | `/supplier/api-keys` | supplier | Создать ключ: `{name?}` → `{apiKey: "pantry-<UUID4>"}` |
+| DELETE | `/supplier/api-keys/{keyId}` | supplier | Отозвать ключ |
+| GET | `/supply/ingredients` | supplier | Ингредиенты для заявки |
+| POST | `/supply/plans` | supplier | Заявка: `{plannedAt, comment?, items: [{ingredientId, quantity}]}` |
+| GET | `/supply/plans` | supplier | Свои заявки |
+| GET | `/supply/plans/{planId}` | supplier | Своя заявка |
+| DELETE | `/supply/plans/{planId}` | supplier | Отменить |
+| GET | `/supply-plans` | staff | Все заявки; `status`, `supplierId`, `from`, `to`, `search` |
+| GET | `/supply-plans/{planId}` | staff | Заявка поставщика |
+
+```bash
+# 1. Поставщик выпускает ключ (после входа по паролю)
+curl -s -X POST http://localhost:8080/api/v1/supplier/api-keys \
+  -H "Authorization: Bearer $SUPPLIER_JWT" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"ERP"}'
+
+# 2. Создаёт заявку уже по API-ключу
+curl -s -X POST http://localhost:8080/api/v1/supply/plans \
+  -H "X-API-Key: $PANTRY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"plannedAt":"2026-12-10T09:00:00Z","items":[{"ingredientId":"…","quantity":5000}]}'
 ```
 
 ### Заказы
@@ -680,6 +737,12 @@ cd scripts && uv run main.py --speed 60 --waiters 4
 ./mvnw test
 ```
 
+Быстрые unit-тесты без Docker:
+
+```bash
+./mvnw test -Dtest='PagingTest,HashesTest,EnumsTest,TelegramDataValidatorTest'
+```
+
 ## Сборка и деплой
 
 Фронтенд собирается прямо в ресурсы бэкенда, а Spring отдаёт его вместе с API. Любой путь без расширения, кроме `/api/**`, возвращает `index.html`, поэтому прямые ссылки и перезагрузка на страницах SPA работают. Файлы из `/assets` кешируются на год, а `index.html` — нет.
@@ -693,7 +756,7 @@ npm --prefix client run build:backend
 ```
 
 ```bash
-java -jar target/UmirHack_Flagman-0.0.3-SNAPSHOT.jar
+java -jar target/pantry-0.0.3-SNAPSHOT.jar
 ```
 
 `.env` ищется в директории запуска. Если jar запускается из другой папки, положите `.env` рядом или задайте переменные окружения.

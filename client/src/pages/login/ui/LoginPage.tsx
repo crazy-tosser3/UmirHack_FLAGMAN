@@ -1,26 +1,29 @@
-import { useAuth } from '@shared/auth/auth-service';
-import { useState } from 'react';
-import { FaExclamationTriangle, FaEye, FaEyeSlash } from 'react-icons/fa';
-import { NavLink, useSearchParams } from 'react-router-dom';
-import LoginBtn from './LoginBtn';
-import { PageTitle } from '@shared/page-title';
-import { useRedirectTo } from '@shared/hooks/redirect-to';
-import type { AxiosError } from 'axios';
-import { TelegramAuth } from '@widgets/telegram-auth';
-import type { TelegramAuthData } from '@lib/types';
-import { apiErrorMessage } from '@lib/utils';
+import { ico } from "@lib/icon";
+import type { TelegramAuthData } from "@lib/types";
+import { apiErrorMessage } from "@lib/utils";
+import { useAuth } from "@shared/auth/auth-service";
+import { Field } from "@shared/field";
+import { useRedirectTo } from "@shared/hooks/redirect-to";
+import { Notice } from "@shared/notice";
+import { PageTitle } from "@shared/page-title";
+import { TelegramAuth } from "@widgets/telegram-auth";
+import type { AxiosError } from "axios";
+import { useState } from "react";
+import { LuEye, LuEyeOff } from "react-icons/lu";
+import { NavLink, useSearchParams } from "react-router-dom";
+import LoginBtn from "./LoginBtn";
 
 export function LoginPage() {
   const [err, setErr] = useState<AxiosError | null>(null);
   const [searchParams] = useSearchParams();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [tgError, setTgError] = useState<string | null>(null);
 
   const { login, loginTelegram } = useAuth();
-  
-  const redirectPath = searchParams.get('redirect') ?? '/';
+
+  const redirectPath = searchParams.get("redirect") ?? "/";
   const redirectTo = useRedirectTo(redirectPath);
 
   const handleSubmit = async (event: React.SubmitEvent) => {
@@ -30,7 +33,7 @@ export function LoginPage() {
       await login(email, password);
       redirectTo();
     } catch (err) {
-      setErr(err as AxiosError)
+      setErr(err as AxiosError);
     }
   };
 
@@ -45,72 +48,79 @@ export function LoginPage() {
   };
 
   return (
-    <div className='flex bg-bg flex-col sm:flex-row shadow-lg gap-4 mx-auto rounded-xl border border-accent overflow-hidden'>
-      <PageTitle title='Вход' />
-      <div className='bg-accent flex flex-col text-center sm:text-left justify-center gap-4 p-4'>
-        <h1 className='text-5xl font-oswald'>Добро пожаловать!</h1>
-        <p className='text-sm'>Чтобы продолжить работу войдите в аккаунт</p>
+    <div className="flex flex-col gap-8">
+      <PageTitle title="Вход" />
+
+      <div className="flex flex-col gap-1.5">
+        <h1 className="font-display text-2xl font-medium">Вход</h1>
+        <p className="text-sm text-muted">Войдите в аккаунт, чтобы продолжить работу</p>
       </div>
-      <div className='flex flex-col gap-4 p-4'>
-        <form onSubmit={handleSubmit} className='w-full flex flex-col gap-3 p-2 border border-secondary shadow-md rounded-md m-auto'>
-          <label htmlFor="userEmail">Почта</label>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Field label="Почта">
           <input
             required
             type="email"
+            name="userEmail"
+            autoComplete="email"
             value={email}
-            onChange={event => setEmail(event.target.value.trim())}
-            placeholder="IvanovIvan123@email.com"
-            name='userEmail'
-            className='p-2 bg-secondary rounded-lg'
-            />
-          <label htmlFor="userPassword">Пароль</label>
-          <div className='flex gap-2'>
+            onChange={(event) => setEmail(event.target.value.trim())}
+            placeholder="name@company.com"
+            className="input"
+          />
+        </Field>
+
+        <Field label="Пароль">
+          <div className="relative">
             <input
-            required
-            type={showPassword ? "text" : "password"}
-            value={password}
-            onChange={event => setPassword(event.target.value.trim())}
-            placeholder="Пароль_123"
-            name='userPassword'
-            className='p-2 bg-secondary rounded-lg w-full'
+              required
+              type={showPassword ? "text" : "password"}
+              name="userPassword"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value.trim())}
+              className="input pr-10"
             />
-            <button 
-            type='button' 
-            onClick={() => setShowPassword(prev => !prev)} 
-            className='min-h-full px-2 rounded-lg bg-secondary hover:bg-primary active:scale-90 transition-all'
+            <button
+              type="button"
+              aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="btn btn-ghost btn-icon btn-sm absolute right-0.5 top-0.5"
             >
-              {showPassword ? <FaEyeSlash /> : <FaEye />}
+              {showPassword ? <LuEyeOff {...ico} /> : <LuEye {...ico} />}
             </button>
           </div>
-          <NavLink to="/password-reset" className="text-sm">Не помню пароль</NavLink>
-          <LoginBtn />
-          {!!err && <div className='bg-err-bg text-err flex items-center justify-between gap-2 rounded-lg p-2'>
-            <FaExclamationTriangle />
-            <span>{err.status === 401 ? "Неверный логин или пароль" : "Произошла неизвестная ошибка, попробуйте войти позже"}</span>
-          </div>}
-        </form>
-        <div className='flex flex-col gap-2 p-2 border border-secondary shadow-md rounded-md'>
-          <div className='flex items-center gap-2 text-sm text-primary'>
-            <span className='flex-1 border-t border-secondary' />
-            <span>или для менеджеров и администраторов</span>
-            <span className='flex-1 border-t border-secondary' />
-          </div>
-          <TelegramAuth onAuth={handleTelegram} className='justify-center' />
-          {tgError && <div className='bg-err-bg text-err flex items-center justify-between gap-2 rounded-lg p-2 text-sm'>
-            <FaExclamationTriangle className='shrink-0' />
-            <span>{tgError}</span>
-          </div>}
-        </div>
-        <div className='text-primary flex gap-2 m-auto items-center justify-center'>
-          <span className='text-center'>
-            Нет аккаунта?
-          </span>
-          <NavLink to="/register" className='p-1 px-2 rounded-md bg-secondary'>
-            Зарегистрироваться
-          </NavLink>
-        </div>
+        </Field>
 
+        <NavLink to="/password-reset" className="w-fit rounded text-sm text-muted transition-colors hover:text-fg">
+          Не помню пароль
+        </NavLink>
+
+        <LoginBtn />
+
+        {!!err && (
+          <Notice>
+            {err.status === 401 ? "Неверный логин или пароль" : "Произошла неизвестная ошибка, попробуйте войти позже"}
+          </Notice>
+        )}
+      </form>
+
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center gap-3 text-xs text-faint">
+          <span className="h-px flex-1 bg-line" />
+          <span>для менеджеров и администраторов</span>
+          <span className="h-px flex-1 bg-line" />
+        </div>
+        <TelegramAuth onAuth={handleTelegram} />
+        {tgError && <Notice>{tgError}</Notice>}
       </div>
+
+      <p className="text-sm text-muted">
+        Нет аккаунта?{" "}
+        <NavLink to="/register" className="rounded text-fg underline underline-offset-4 transition-colors hover:text-lav-ink">
+          Зарегистрироваться
+        </NavLink>
+      </p>
     </div>
   );
 }

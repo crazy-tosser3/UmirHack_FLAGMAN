@@ -10,7 +10,7 @@ export default defineConfig({
     allowedHosts: ['localdev.com', '.localdev.com'],
     proxy: {
       '/api': {
-        target: 'http://localdev.com:8080',
+        target: process.env.VITE_PROXY_TARGET ?? 'http://localdev.com:8000',
         changeOrigin: true,
         configure: (proxy) => {
           proxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('origin'))

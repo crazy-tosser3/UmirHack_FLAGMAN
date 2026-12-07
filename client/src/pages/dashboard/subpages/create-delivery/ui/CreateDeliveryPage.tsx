@@ -1,13 +1,18 @@
 import api from "@lib/api";
+import { ico } from "@lib/icon";
 import { apiErrorMessage, formatDateTime, randomId, units } from "@lib/utils";
+import { Field } from "@shared/field";
 import { useIngredientsCatalog } from "@shared/hooks/use-ingredients-catalog";
+import { Notice } from "@shared/notice";
+import { PageHeader } from "@shared/page-header";
+import { StatusTag } from "@shared/status-tag";
 import { useToastStore } from "@shared/toasts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useState } from "react";
-import { FaTruckLoading } from "react-icons/fa";
-import { FaCheck, FaTrash } from "react-icons/fa6";
-import { NavLink } from "react-router-dom";
+import { LuArrowRight, LuPlus, LuTrash2 } from "react-icons/lu";
+import { NavLink, useSearchParams } from "react-router-dom";
+import type { SupplyPlan } from "@pages/dashboard/subpages/supplier";
 import type { CreateDeliveryPayload, Delivery } from "../../deliveries/model/types";
 
 interface DeliveryRow {
@@ -17,7 +22,17 @@ interface DeliveryRow {
   expiresOn: string;
 }
 
-const INVALIDATE_KEYS = ["deliveries", "stock", "expiring-batches", "stop-list", "hot-offers", "analytics"];
+const INVALIDATE_KEYS = [
+  "deliveries",
+  "stock",
+  "expiring-batches",
+  "stop-list",
+  "hot-offers",
+  "analytics",
+  "supply-plans",
+  "supply-plans-staff",
+  "supply-plan",
+];
 
 const newRow = (): DeliveryRow => ({
   key: randomId(),
@@ -43,6 +58,28 @@ export const CreateDeliveryPage = () => {
   const queryClient = useQueryClient();
   const newToast = useToastStore((s) => s.newToast);
   const { data: ingredients, isPending: ingredientsPending } = useIngredientsCatalog();
+
+  const [searchParams] = useSearchParams();
+  const planId = searchParams.get("plan");
+  const { data: plan } = useQuery<SupplyPlan>({
+    queryKey: ["supply-plan", planId],
+    queryFn: async () => (await api.get<SupplyPlan>(`/supply-plans/${planId}`)).data,
+    enabled: Boolean(planId),
+  });
+
+  const [prefilledPlanId, setPrefilledPlanId] = useState<string | null>(null);
+  if (plan && plan.id !== prefilledPlanId) {
+    setPrefilledPlanId(plan.id);
+    setDeliveryNumber(plan.planNumber);
+    setRows(
+      plan.items.map((item) => ({
+        key: randomId(),
+        ingredientId: item.ingredientId,
+        quantity: String(item.quantity),
+        expiresOn: dayjs().add(7, "day").format("YYYY-MM-DD"),
+      })),
+    );
+  }
 
   const ingredientOf = (id: string) => ingredients?.find((i) => i.id === id);
 
@@ -106,6 +143,7 @@ export const CreateDeliveryPage = () => {
     createMutation.mutate({
       deliveryNumber: deliveryNumber.trim(),
       receivedAt: dayjs(receivedAt).toISOString(),
+      supplyPlanId: prefilledPlanId ?? undefined,
       items: rows.map((r) => ({
         ingredientId: r.ingredientId,
         quantity: Number(r.quantity),
@@ -115,40 +153,44 @@ export const CreateDeliveryPage = () => {
   };
 
   return (
-    <div className="flex h-full flex-col min-h-0">
-      <h1 className="bg-accent p-2 text-2xl font-oswald shrink-0 flex gap-2 items-center justify-between">
-        <span>Новая поставка</span>
-        <FaTruckLoading />
-      </h1>
+    <>
+      <PageHeader title="Новая поставка" />
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-2 flex-1 min-h-0 overflow-auto">
-        <div className="flex flex-col sm:flex-row gap-4 shrink-0">
-          <label className="flex flex-1 flex-col gap-1 text-sm">
-            <span className="text-primary">Номер поставки</span>
+      <form onSubmit={handleSubmit} className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-5">
+        {plan && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-sunken px-4 py-3 text-sm">
+            <StatusTag tone="warn">Заявка поставщика</StatusTag>
+            <span>{plan.supplierName}</span>
+            <span className="text-muted">{formatDateTime(plan.plannedAt)}</span>
+            {plan.comment && <span className="text-muted">· {plan.comment}</span>}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-4 sm:flex-row">
+          <Field label="Номер поставки" className="flex-1">
             <input
               type="text"
               maxLength={100}
               value={deliveryNumber}
               onChange={(e) => setDeliveryNumber(e.target.value)}
-              className="rounded-xl border border-primary bg-bg px-2 py-2"
+              className="input tabular-nums"
             />
-          </label>
-          <label className="flex flex-1 flex-col gap-1 text-sm">
-            <span className="text-primary">Принята</span>
+          </Field>
+          <Field label="Принята" className="flex-1">
             <input
               type="datetime-local"
               value={receivedAt}
               max={nowLocal()}
               onChange={(e) => setReceivedAt(e.target.value)}
-              className="rounded-xl border border-primary bg-bg px-2 py-2 cursor-pointer"
+              className="input cursor-pointer tabular-nums"
             />
-          </label>
+          </Field>
         </div>
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm">Партии</legend>
+          <legend className="mb-2 text-sm text-muted">Партии</legend>
 
-          <div className="hidden md:grid grid-cols-[1fr_9rem_10rem_2rem] gap-2 px-1 text-xs text-primary">
+          <div className="hidden grid-cols-[1fr_9rem_10rem_2rem] gap-2 px-1 text-xs text-faint md:grid">
             <span>Ингредиент</span>
             <span>Количество</span>
             <span>Годен до</span>
@@ -160,15 +202,16 @@ export const CreateDeliveryPage = () => {
             return (
               <div
                 key={row.key}
-                className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_9rem_10rem_2rem] items-center gap-2 rounded-xl border border-primary/40 md:border-0 p-2 md:p-0"
+                className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-lg border border-line p-3 md:grid-cols-[1fr_9rem_10rem_2rem] md:border-0 md:p-0"
               >
                 <select
+                  aria-label="Ингредиент"
                   value={row.ingredientId}
                   onChange={(e) => updateRow(row.key, { ingredientId: e.target.value })}
                   disabled={ingredientsPending}
-                  className="col-span-2 md:col-span-1 min-w-0 cursor-pointer rounded-xl border border-primary bg-bg px-2 py-2 text-sm"
+                  className="input col-span-2 cursor-pointer md:col-span-1"
                 >
-                  <option value="">{ingredientsPending ? "Загрузка..." : "- ингредиент -"}</option>
+                  <option value="">{ingredientsPending ? "Загрузка" : "Ингредиент"}</option>
                   {ingredients?.map((i) => (
                     <option key={i.id} value={i.id}>
                       {i.name}
@@ -178,32 +221,35 @@ export const CreateDeliveryPage = () => {
 
                 <div className="flex items-center gap-2">
                   <input
+                    aria-label="Количество"
                     type="number"
                     min={0}
                     step="any"
                     value={row.quantity}
                     onChange={(e) => updateRow(row.key, { quantity: e.target.value })}
                     placeholder="0"
-                    className="w-full min-w-0 rounded-xl border border-primary bg-bg px-2 py-2 text-sm tabular-nums"
+                    className="input tabular-nums"
                   />
-                  <span className="w-6 shrink-0 text-sm text-primary">{unit ? units[unit] : "-"}</span>
+                  <span className="w-6 shrink-0 text-sm text-muted">{unit ? units[unit] : ""}</span>
                 </div>
 
                 <input
+                  aria-label="Годен до"
                   type="date"
                   value={row.expiresOn}
                   min={dayjs().format("YYYY-MM-DD")}
                   onChange={(e) => updateRow(row.key, { expiresOn: e.target.value })}
-                  className="rounded-xl border border-primary bg-bg px-2 py-2 text-sm cursor-pointer"
+                  className="input cursor-pointer tabular-nums"
                 />
 
                 <button
                   type="button"
+                  aria-label="Удалить партию"
                   onClick={() => setRows((prev) => prev.filter((r) => r.key !== row.key))}
                   disabled={rows.length === 1}
-                  className="grid size-8 shrink-0 place-items-center rounded-lg border border-primary transition-colors hover:bg-err-bg hover:text-err disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-inherit"
+                  className="btn btn-danger btn-icon btn-sm"
                 >
-                  <FaTrash size={12} />
+                  <LuTrash2 {...ico} />
                 </button>
               </div>
             );
@@ -212,64 +258,55 @@ export const CreateDeliveryPage = () => {
           <button
             type="button"
             onClick={() => setRows((prev) => [...prev, newRow()])}
-            className="w-fit rounded-xl border border-primary px-2 py-1 text-sm transition-colors hover:bg-secondary"
+            className="btn btn-ghost btn-sm w-fit"
           >
-            + добавить партию
+            <LuPlus {...ico} />
+            Добавить партию
           </button>
         </fieldset>
 
-        {formError && (
-          <p className="rounded-xl bg-err-bg p-2 text-sm text-err shrink-0">{formError}</p>
-        )}
+        {formError && <Notice>{formError}</Notice>}
 
-        <div className="flex items-center justify-between gap-2 shrink-0">
-          <span className="text-sm text-primary tabular-nums">Партий: {rows.length}</span>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm tabular-nums text-muted">Партий: {rows.length}</span>
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={resetForm}
-              className="rounded-xl border border-primary px-4 py-2 text-sm transition-colors hover:bg-secondary"
-            >
+            <button type="button" onClick={resetForm} className="btn btn-secondary">
               Очистить
             </button>
-            <button
-              type="submit"
-              disabled={createMutation.isPending}
-              className="rounded-xl bg-accent px-4 py-2 text-sm transition-colors hover:bg-accent/70 disabled:opacity-60"
-            >
-              {createMutation.isPending ? "Отправка..." : "Принять поставку"}
+            <button type="submit" disabled={createMutation.isPending} className="btn btn-primary">
+              {createMutation.isPending ? "Отправка" : "Принять поставку"}
             </button>
           </div>
         </div>
 
         {lastDelivery && (
-          <div className="flex flex-col gap-2 rounded-xl border border-primary p-2 text-sm shrink-0">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="flex items-center gap-2 bg-success-bg text-success px-2 py-0.5 rounded-full">
-                <FaCheck size={10} />
+          <div className="flex flex-col gap-3 rounded-lg border border-line bg-sunken p-4 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <StatusTag tone="ok" className="text-sm text-fg">
                 Принята {lastDelivery.deliveryNumber}
-              </span>
-              <span className="text-primary">{formatDateTime(lastDelivery.receivedAt)}</span>
+              </StatusTag>
+              <span className="text-xs tabular-nums text-muted">{formatDateTime(lastDelivery.receivedAt)}</span>
             </div>
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-1.5">
               {lastDelivery.items.map((item) => {
                 const ingredient = ingredientOf(item.ingredientId);
                 return (
                   <li key={item.batchId} className="flex justify-between gap-4">
                     <span className="truncate">{ingredient?.name ?? "Ингредиент"}</span>
-                    <span className="tabular-nums shrink-0">
+                    <span className="shrink-0 tabular-nums">
                       {item.receivedQuantity} {ingredient ? units[ingredient.unit] : ""}
                     </span>
                   </li>
                 );
               })}
             </ul>
-            <NavLink to="/dashboard/deliveries" className="text-primary hover:text-text w-fit">
-              Все поставки →
+            <NavLink to="/dashboard/deliveries" className="inline-flex w-fit items-center gap-1.5 text-muted transition-colors hover:text-fg">
+              Все поставки
+              <LuArrowRight {...ico} />
             </NavLink>
           </div>
         )}
       </form>
-    </div>
+    </>
   );
 };

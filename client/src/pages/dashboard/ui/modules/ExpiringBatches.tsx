@@ -1,15 +1,16 @@
 import api from "@lib/api";
 import { cn, units } from "@lib/utils";
 import { useDelayedValue } from "@shared/hooks/use-delayed-value";
+import { Notice } from "@shared/notice";
+import { PageHeader } from "@shared/page-header";
+import { Spinner } from "@shared/spinner";
 import { useQuery } from "@tanstack/react-query";
-import { FaCircleNotch, FaClock } from "react-icons/fa";
 import dayjs from "dayjs";
-import relativeTime from "dayjs/plugin/relativeTime";
 import "dayjs/locale/ru";
-import { AnimatePresence, motion } from "framer-motion";
+import relativeTime from "dayjs/plugin/relativeTime";
 
 dayjs.extend(relativeTime);
-dayjs.locale('ru');
+dayjs.locale("ru");
 
 interface ExpiringBatch {
   batchId: string;
@@ -20,28 +21,35 @@ interface ExpiringBatch {
   ingredientId: string;
 }
 
+const SCALE_SECONDS = 72 * 3600;
+const URGENT_SECONDS = 3 * 3600;
+
 const ExpiringBatchItem = ({ batch }: { batch: ExpiringBatch }) => {
   const expiresAt = dayjs(batch.expiresAt);
-  const timeRemaining = dayjs().to(expiresAt);
+  const urgent = batch.remainingShelfLifeSeconds < URGENT_SECONDS;
+  const share = Math.min(1, Math.max(0.04, batch.remainingShelfLifeSeconds / SCALE_SECONDS));
 
   return (
-    <div className="flex flex-col gap-1 min-w-0 p-2 rounded-lg border border-primary">
-      <div className="flex justify-between items-start gap-2">
-        <p className="truncate flex-1">{batch.ingredientName}</p>
-        <span className="text-sm tabular-nums whitespace-nowrap">
+    <li className="flex flex-col gap-2 px-5 py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="min-w-0 flex-1 truncate text-sm">{batch.ingredientName}</p>
+        <span className="whitespace-nowrap text-sm tabular-nums text-muted">
           {batch.remainingQuantity} {units["g"]}
         </span>
       </div>
-      <div className="flex justify-between items-center text-sm text-primary">
-        <span className="truncate">Годен до: {expiresAt.format('DD.MM HH:mm')}</span>
-        <span className={cn(
-          "px-2 rounded-full",
-          batch.remainingShelfLifeSeconds < 3600 * 3 ? "text-err bg-err-bg" : "text-warn bg-warn-bg"
-        )}>
-          {timeRemaining}
-        </span>
+
+      <div className="h-1 overflow-hidden rounded-full bg-sunken">
+        <div
+          className={cn("h-full rounded-full", urgent ? "bg-danger-dot" : "bg-warn-dot")}
+          style={{ width: `${share * 100}%` }}
+        />
       </div>
-    </div>
+
+      <div className="flex justify-between gap-3 text-xs tabular-nums">
+        <span className="truncate text-muted">до {expiresAt.format("DD.MM HH:mm")}</span>
+        <span className={urgent ? "text-danger" : "text-warn"}>{dayjs().to(expiresAt)}</span>
+      </div>
+    </li>
   );
 };
 
@@ -51,57 +59,37 @@ const ExpiringBatches = () => {
     queryFn: async () => {
       const res = await api.get("/stock/batches?expiryStatus=expiring&limit=15");
       return res.data;
-    }
+    },
   });
 
   const showLoader = useDelayedValue(isPending, { minDisplay: 300 });
   const isEmpty = data?.items?.length === 0;
 
   return (
-    <div className="flex flex-col h-full">
-      <h1 className="p-2 bg-text text-bg text-2xl font-oswald shrink-0 flex gap-2 items-center justify-between">
-        <span>Истекают сроки</span>
-        <FaClock />
-      </h1>
-      
+    <>
+      <PageHeader as="h2" title="Истекают сроки" meta={data ? `${data.total} ед.` : undefined} />
+
       {showLoader ? (
-        <div className="flex-1 grid place-items-center">
-          <FaCircleNotch size="20" className="animate-spin" />
+        <div className="grid flex-1 place-items-center p-10">
+          <Spinner />
         </div>
       ) : isError ? (
-        <p className="m-2 text-err bg-err-bg p-2 rounded-xl text-center shrink-0">
-          Не удалось загрузить данные
-        </p>
+        <div className="p-5">
+          <Notice>Не удалось загрузить данные</Notice>
+        </div>
       ) : isEmpty ? (
-        <div className="flex-1 grid place-items-center text-center p-4">
-          <div className="flex flex-col items-center gap-2 text-primary/60">
-            <h3 className="font-manrope text-xl">Все свежее</h3>
-            <p className="text-sm">Нет партий с истекающим сроком годности</p>
-          </div>
+        <div className="p-10 text-center">
+          <p className="text-sm">Всё свежее</p>
+          <p className="mt-1 text-sm text-muted">Нет партий с истекающим сроком годности</p>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 overflow-auto flex flex-col gap-2">
-          
-          <AnimatePresence mode="wait">
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.2 }}
-              className="p-2 flex flex-col gap-2"
-            >
-              {data?.items.map((batch: ExpiringBatch) => (
-                <ExpiringBatchItem batch={batch} key={batch.batchId} />
-              ))}
-            </motion.div>
-          </AnimatePresence>
-
-          <div className="flex p-2 sticky bottom-0 border-t border-primary pt-1 bg-bg items-center justify-between mt-auto">
-            Всего: {data?.total} ед.
-          </div>
-        </div>
+        <ul className="max-h-96 divide-y divide-line overflow-auto">
+          {data?.items.map((batch: ExpiringBatch) => (
+            <ExpiringBatchItem batch={batch} key={batch.batchId} />
+          ))}
+        </ul>
       )}
-    </div>
+    </>
   );
 };
 

@@ -1,14 +1,18 @@
 import api from "@lib/api";
+import { ico } from "@lib/icon";
 import type { ApiErrorBody } from "@lib/types";
 import { apiErrorCode, apiErrorMessage, cn, formatDateTime, isStaff, randomId, units } from "@lib/utils";
 import { useAuth } from "@shared/auth/auth-service";
+import { Field } from "@shared/field";
+import { Notice } from "@shared/notice";
+import { PageHeader } from "@shared/page-header";
+import { StatusTag } from "@shared/status-tag";
 import type { Dish } from "@shared/table";
 import { useToastStore } from "@shared/toasts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useState } from "react";
-import { FaCartPlus } from "react-icons/fa";
-import { FaCheck, FaMinus, FaPlus, FaSliders, FaTrash } from "react-icons/fa6";
+import { LuArrowRight, LuMinus, LuPlus, LuSlidersHorizontal, LuTrash2 } from "react-icons/lu";
 import { NavLink } from "react-router-dom";
 import type {
   CatalogIngredient,
@@ -163,104 +167,99 @@ export const CreateOrderPage = () => {
   };
 
   return (
-    <div className="flex h-full flex-col min-h-0">
-      <h1 className="bg-accent p-2 text-2xl font-oswald shrink-0 flex gap-2 items-center justify-between">
-        <span>Новый заказ</span>
-        <FaCartPlus />
-      </h1>
+    <>
+      <PageHeader title="Новый заказ" />
 
-      <div className="flex flex-col md:flex-row gap-4 p-2 flex-1 min-h-0 overflow-auto">
-        <section className="md:flex-3 min-h-72 md:min-h-0 flex flex-col">
+      <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section>
           <DishMenu cart={cart} onAdd={addDish} />
         </section>
 
-        <form
-          onSubmit={handleSubmit}
-          className="md:flex-2 flex flex-col gap-3 min-h-0 md:border-l md:border-primary md:pl-4"
-        >
-          <div className="flex items-center justify-between gap-2 shrink-0">
-            <h2 className="font-manrope text-lg">Состав заказа</h2>
+        <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-4 lg:border-l lg:border-line lg:pl-6">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-medium">Состав заказа</h2>
             {lines.length > 0 && (
-              <button
-                type="button"
-                onClick={resetCart}
-                className="text-sm text-primary hover:text-err transition-colors"
-              >
+              <button type="button" onClick={resetCart} className="btn btn-ghost btn-sm hover:text-danger">
                 Очистить
               </button>
             )}
           </div>
 
-          <div className="flex-1 min-h-24 overflow-auto rounded-xl border border-primary">
+          <div className="max-h-96 min-h-32 overflow-auto rounded-lg border border-line">
             {lines.length === 0 ? (
-              <p className="h-full grid place-items-center p-6 text-center text-sm text-primary">
-                Выберите блюда из меню слева
+              <p className="grid h-32 place-items-center p-6 text-center text-sm text-muted">
+                Выберите блюда из меню
               </p>
             ) : (
-              <ul className="divide-y divide-primary/40">
+              <ul className="divide-y divide-line">
                 {lines.map((line) => {
                   const { key, dish, quantity, excluded } = line;
                   const editing = editingKey === key;
                   return (
-                    <li key={key} className="flex flex-col gap-2 p-2">
+                    <li key={key} className="flex flex-col gap-3 px-3 py-3">
                       <div className="flex items-center gap-2">
-                        <span className="flex-1 min-w-0">
-                          <span className="block truncate">{dish.name}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm">{dish.name}</span>
                           {excluded.length > 0 && (
-                            <span className="block text-xs text-warn truncate">
+                            <span className="block truncate text-xs text-warn">
                               без: {excluded.map((id) => ingredientNameIn(dish, id).toLowerCase()).join(", ")}
                             </span>
                           )}
                         </span>
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex shrink-0 items-center gap-1">
                           <button
                             type="button"
                             title="Изменить состав"
+                            aria-label="Изменить состав"
                             onClick={() => setEditingKey(editing ? null : key)}
                             className={cn(
-                              "grid size-7 place-items-center rounded-lg border border-primary transition-colors hover:bg-secondary",
-                              (editing || excluded.length > 0) && "bg-accent/30",
+                              "btn btn-ghost btn-icon btn-sm",
+                              (editing || excluded.length > 0) && "bg-lav-soft text-lav-ink",
                             )}
                           >
-                            <FaSliders size={10} />
+                            <LuSlidersHorizontal {...ico} />
                           </button>
                           <button
                             type="button"
+                            aria-label="Уменьшить"
                             onClick={() => setQuantity(key, quantity - 1)}
-                            className="grid size-7 place-items-center rounded-lg border border-primary transition-colors hover:bg-secondary"
+                            className="btn btn-ghost btn-icon btn-sm"
                           >
-                            <FaMinus size={10} />
+                            <LuMinus {...ico} />
                           </button>
                           <input
                             type="number"
+                            aria-label="Количество"
                             min={1}
                             max={MAX_QUANTITY}
                             value={quantity}
                             onChange={(e) => setQuantity(key, Math.floor(Number(e.target.value)) || 1)}
-                            className="w-12 rounded-lg border border-primary bg-bg px-1 py-0.5 text-center text-sm tabular-nums"
+                            className="input h-8 w-14 px-1 text-center tabular-nums"
                           />
                           <button
                             type="button"
+                            aria-label="Увеличить"
                             onClick={() => setQuantity(key, quantity + 1)}
                             disabled={quantity >= MAX_QUANTITY}
-                            className="grid size-7 place-items-center rounded-lg border border-primary transition-colors hover:bg-secondary disabled:opacity-40"
+                            className="btn btn-ghost btn-icon btn-sm"
                           >
-                            <FaPlus size={10} />
+                            <LuPlus {...ico} />
                           </button>
                           <button
                             type="button"
+                            aria-label="Удалить"
                             onClick={() => setQuantity(key, 0)}
-                            className="grid size-7 place-items-center rounded-lg border border-primary transition-colors hover:bg-err-bg hover:text-err"
+                            className="btn btn-danger btn-icon btn-sm"
                           >
-                            <FaTrash size={10} />
+                            <LuTrash2 {...ico} />
                           </button>
                         </div>
                       </div>
 
                       {editing && (
-                        <div className="flex flex-col gap-1">
-                          <span className="text-xs text-primary">Нажмите на ингредиент, чтобы убрать его из блюда</span>
-                          <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-col gap-2">
+                          <span className="text-xs text-muted">Нажмите на ингредиент, чтобы убрать его из блюда</span>
+                          <div className="flex flex-wrap gap-1.5">
                             {dish.ingredients.map((ing) => {
                               const off = excluded.includes(ing.ingredientId);
                               return (
@@ -269,10 +268,10 @@ export const CreateOrderPage = () => {
                                   type="button"
                                   onClick={() => toggleExcluded(line, ing.ingredientId)}
                                   className={cn(
-                                    "rounded-full border px-2 py-0.5 text-xs transition-colors",
+                                    "rounded-md border px-2 py-1 text-xs transition-colors",
                                     off
-                                      ? "border-warn bg-warn-bg text-warn line-through"
-                                      : "border-primary hover:bg-secondary",
+                                      ? "border-warn-dot bg-warn-soft text-warn line-through"
+                                      : "border-line-strong hover:bg-sunken",
                                   )}
                                 >
                                   {ing.ingredientName}
@@ -289,82 +288,81 @@ export const CreateOrderPage = () => {
             )}
           </div>
 
-          <label className="flex flex-col gap-1 text-sm shrink-0">
-            <span className="text-primary">Номер заказа (необязательно)</span>
+          <Field label="Номер заказа (необязательно)">
             <input
               type="text"
               maxLength={100}
               value={externalId}
               onChange={(e) => setExternalId(e.target.value)}
               placeholder="POS-000123"
-              className="rounded-xl border border-primary bg-bg px-2 py-2"
+              className="input"
             />
-          </label>
+          </Field>
 
           {formError && (
-            <div className="flex flex-col gap-2 rounded-xl bg-err-bg p-2 text-sm text-err shrink-0">
+            <Notice>
               <p>{formError}</p>
               {shortage.length > 0 && (
-                <ul className="flex flex-col gap-1">
+                <ul className="mt-2 flex flex-col gap-1">
                   {shortage.map((s) => (
                     <li key={s.ingredientId} className="flex justify-between gap-4">
                       <span className="truncate">{ingredientName(s.ingredientId)}</span>
-                      <span className="tabular-nums shrink-0">
+                      <span className="shrink-0 tabular-nums">
                         не хватает {s.missingQuantity} {units[s.unit] ?? s.unit}
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
-            </div>
+            </Notice>
           )}
 
-          <div className="flex items-center justify-between gap-2 shrink-0">
-            <span className="text-sm text-primary tabular-nums">
-              Позиций: {lines.length} | порций: {totalPortions}
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm tabular-nums text-muted">
+              Позиций: {lines.length} · порций: {totalPortions}
             </span>
             <button
               type="submit"
               disabled={createMutation.isPending || lines.length === 0}
-              className="rounded-xl bg-accent px-4 py-2 text-sm transition-colors hover:bg-accent/70 disabled:opacity-60"
+              className="btn btn-primary"
             >
-              {createMutation.isPending ? "Отправка..." : "Принять заказ"}
+              {createMutation.isPending ? "Отправка" : "Принять заказ"}
             </button>
           </div>
 
           {lastOrder && (
-            <div className="flex flex-col gap-2 rounded-xl border border-primary p-2 text-sm shrink-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 bg-success-bg text-success px-2 py-0.5 rounded-full">
-                  <FaCheck size={10} />
+            <div className="flex flex-col gap-3 rounded-lg border border-line bg-sunken p-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <StatusTag tone="ok" className="text-sm text-fg">
                   Принят {lastOrder.externalOrderId ?? lastOrder.id.slice(0, 8)}
-                </span>
-                <span className="text-primary">{formatDateTime(lastOrder.createdAt)}</span>
+                </StatusTag>
+                <span className="text-xs tabular-nums text-muted">{formatDateTime(lastOrder.createdAt)}</span>
               </div>
-              <ul className="flex flex-col gap-1">
+              <ul className="flex flex-col gap-1.5">
                 {lastOrder.items.map((item, index) => (
                   <li key={`${item.dishId}-${index}`} className="flex justify-between gap-4">
                     <span className="min-w-0">
                       <span className="block truncate">{item.dishName}</span>
                       {item.excludedIngredients && item.excludedIngredients.length > 0 && (
-                        <span className="block text-xs text-warn truncate">
+                        <span className="block truncate text-xs text-warn">
                           без: {item.excludedIngredients.map((e) => e.ingredientName.toLowerCase()).join(", ")}
                         </span>
                       )}
                     </span>
-                    <span className="tabular-nums shrink-0">× {item.quantity}</span>
+                    <span className="shrink-0 tabular-nums">× {item.quantity}</span>
                   </li>
                 ))}
               </ul>
               {user && isStaff(user.role) && (
-                <NavLink to="/dashboard/orders" className="text-primary hover:text-text w-fit">
-                  Все заказы →
+                <NavLink to="/dashboard/orders" className="inline-flex w-fit items-center gap-1.5 text-muted transition-colors hover:text-fg">
+                  Все заказы
+                  <LuArrowRight {...ico} />
                 </NavLink>
               )}
             </div>
           )}
         </form>
       </div>
-    </div>
+    </>
   );
 };

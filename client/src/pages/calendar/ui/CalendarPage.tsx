@@ -1,11 +1,15 @@
+import { ico } from "@lib/icon";
 import { cn, isStaff } from "@lib/utils";
 import { useAuth } from "@shared/auth/auth-service";
 import { useDelayedValue } from "@shared/hooks/use-delayed-value";
+import { Notice } from "@shared/notice";
+import { PageHeader } from "@shared/page-header";
 import { PageTitle } from "@shared/page-title";
+import { Spinner } from "@shared/spinner";
 import dayjs from "dayjs";
 import "dayjs/locale/ru";
 import { useMemo, useState } from "react";
-import { FaCalendarAlt, FaChevronLeft, FaChevronRight, FaCircleNotch } from "react-icons/fa";
+import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import type { CalendarEvent, CalendarEventType } from "../model/types";
 import { useCalendarEvents } from "../model/use-calendar-events";
 import { DayDetails } from "./DayDetails";
@@ -57,28 +61,26 @@ const CalendarContent = () => {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 p-2 shrink-0">
+      <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
         <div className="flex items-center gap-2">
           <button
             type="button"
+            aria-label="Предыдущий месяц"
             onClick={() => goToMonth(month.subtract(1, "month"))}
-            className="grid size-8 place-items-center rounded-lg border border-primary/20 transition-colors hover:bg-secondary"
+            className="btn btn-secondary btn-icon btn-sm"
           >
-            <FaChevronLeft size={12} />
+            <LuChevronLeft {...ico} />
           </button>
-          <span className="font-manrope text-lg w-40 text-center capitalize">{monthTitle}</span>
+          <span className="w-40 text-center font-display text-base font-medium capitalize">{monthTitle}</span>
           <button
             type="button"
+            aria-label="Следующий месяц"
             onClick={() => goToMonth(month.add(1, "month"))}
-            className="grid size-8 place-items-center rounded-lg border border-primary/20 transition-colors hover:bg-secondary"
+            className="btn btn-secondary btn-icon btn-sm"
           >
-            <FaChevronRight size={12} />
+            <LuChevronRight {...ico} />
           </button>
-          <button
-            type="button"
-            onClick={() => goToMonth(dayjs())}
-            className="rounded-lg bg-secondary px-3 py-1 text-sm transition-colors hover:bg-primary/40"
-          >
+          <button type="button" onClick={() => goToMonth(dayjs())} className="btn btn-ghost btn-sm">
             Сегодня
           </button>
         </div>
@@ -88,27 +90,28 @@ const CalendarContent = () => {
             <button
               key={type}
               type="button"
+              aria-pressed={!hidden.has(type)}
               onClick={() => toggleType(type)}
               className={cn(
-                "flex items-center gap-1.5 rounded-full border border-primary/40 px-2 py-0.5 text-xs transition-opacity",
-                hidden.has(type) && "opacity-40 line-through",
+                "flex h-8 items-center gap-2 rounded-lg px-2.5 text-xs transition-colors hover:bg-sunken",
+                hidden.has(type) ? "text-faint line-through" : "text-muted",
               )}
             >
-              <span className={cn("size-2 rounded-full", dot)} />
+              <span className={cn("size-1.5 rounded-full", dot)} />
               {label}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="relative flex flex-col lg:flex-row gap-4 p-2 flex-1 min-h-0 overflow-auto">
+      <div className="relative flex flex-col gap-6 p-5 lg:flex-row">
         {isError && (
-          <p className="absolute inset-x-2 top-2 z-10 text-err bg-err-bg p-2 rounded-xl text-center text-sm">
+          <Notice tone="warn" className="absolute inset-x-5 top-5 z-10">
             Часть данных не загрузилась, календарь может быть неполным
-          </p>
+          </Notice>
         )}
 
-        <section className="lg:flex-3 min-w-0 relative">
+        <section className="relative min-w-0 lg:flex-[3]">
           <MonthGrid
             month={month}
             days={days}
@@ -117,13 +120,13 @@ const CalendarContent = () => {
             onSelect={setSelected}
           />
           {showLoader && (
-            <div className="absolute inset-0 grid place-items-center bg-bg/60">
-              <FaCircleNotch size={20} className="animate-spin text-primary" />
+            <div className="absolute inset-0 grid place-items-center bg-surface/60">
+              <Spinner />
             </div>
           )}
         </section>
 
-        <aside className="lg:flex-1 lg:min-w-72 min-h-0 flex flex-col lg:border-l lg:border-primary lg:pl-4">
+        <aside className="flex min-h-0 flex-col lg:min-w-72 lg:flex-1 lg:border-l lg:border-line lg:pl-6">
           <DayDetails day={selected} events={eventsByDay.get(selected) ?? []} />
         </aside>
       </div>
@@ -136,20 +139,17 @@ export const CalendarPage = () => {
   const allowed = user ? isStaff(user.role) : false;
 
   return (
-    <div className="bg-bg flex flex-col flex-1 min-h-0 border border-primary shadow-md rounded-xl overflow-hidden">
+    <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface">
       <PageTitle title="Календарь" />
-      <h1 className="bg-accent p-2 text-2xl font-oswald shrink-0 flex gap-2 items-center justify-between">
-        <span>Календарь сроков и поставок</span>
-        <FaCalendarAlt />
-      </h1>
+      <PageHeader title="Календарь сроков и поставок" />
 
       {allowed ? (
         <CalendarContent />
       ) : (
-        <p className="m-4 text-warn bg-warn-bg p-2 rounded-xl text-center">
-          Календарь доступен менеджерам и администраторам
-        </p>
+        <div className="p-5">
+          <Notice tone="warn">Календарь доступен менеджерам и администраторам</Notice>
+        </div>
       )}
-    </div>
+    </section>
   );
 };

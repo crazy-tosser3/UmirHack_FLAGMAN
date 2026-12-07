@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'manager' | 'employee'
+export type UserRole = 'admin' | 'manager' | 'employee' | 'supplier'
 
 export type UserStatus = 'active' | 'pending' | 'blocked'
 

@@ -29,7 +29,7 @@ export async function copyText(text: string) {
     } else {
       copyWithTextarea(text);
     }
-    useToastStore.getState().newToast("Скопировано!", "success");
+    useToastStore.getState().newToast("Скопировано", "success");
     return true;
   } catch {
     useToastStore.getState().newToast("Не удалось скопировать", "error")
@@ -57,6 +57,7 @@ export const roleLabels: Record<UserRole, string> = {
   admin: "Администратор",
   manager: "Менеджер",
   employee: "Сотрудник",
+  supplier: "Поставщик",
 }
 
 export const statusLabels: Record<UserStatus, string> = {

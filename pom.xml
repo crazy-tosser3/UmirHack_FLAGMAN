@@ -8,24 +8,11 @@
 		<version>4.1.1</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
-	<groupId>com.example</groupId>
-	<artifactId>UmirHack_Flagman</artifactId>
+	<groupId>com.bitbyte</groupId>
+	<artifactId>pantry</artifactId>
 	<version>0.0.3-SNAPSHOT</version>
-	<name/>
-	<description/>
-	<url/>
-	<licenses>
-		<license/>
-	</licenses>
-	<developers>
-		<developer/>
-	</developers>
-	<scm>
-		<connection/>
-		<developerConnection/>
-		<tag/>
-		<url/>
-	</scm>
+	<name>Pantry</name>
+	<description>Учёт склада, меню и заказов ресторана</description>
 	<properties>
 		<java.version>25</java.version>
 	</properties>
@@ -151,7 +138,7 @@
 						<path>
 							<groupId>org.projectlombok</groupId>
 							<artifactId>lombok</artifactId>
-							<version>1.18.42</version>
+							<version>1.18.48</version>
 						</path>
 					</annotationProcessorPaths>
 				</configuration>

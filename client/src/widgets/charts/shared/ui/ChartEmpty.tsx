@@ -1,3 +1,3 @@
 export const ChartEmpty = ({ text = "Нет данных" }: { text?: string }) => (
-  <p className="text-primary text-center py-10">{text}</p>
+  <p className="py-16 text-center text-sm text-muted">{text}</p>
 );

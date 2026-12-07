@@ -1,40 +1,48 @@
-import { NavLink, useNavigate } from "react-router-dom"
-import Navigation from "./Navigation"
-import { MobileMenu } from "./MobileMenu"
-import { useAuth } from "@shared/auth/auth-service"
-import { IcoBtn } from "@shared/ico-text-btn"
-import { FaUserCircle, FaWifi } from "react-icons/fa"
-import { useServerEvents, type ServerEventsStatus } from "@shared/server-events"
-import { cn } from "@lib/utils"
+import { navigation } from "@lib/config";
+import { roleLabels } from "@lib/utils";
+import { useAuth } from "@shared/auth/auth-service";
+import { ThemeToggle } from "@shared/theme";
+import { NavLink, useLocation } from "react-router-dom";
+import { MobileMenu } from "./MobileMenu";
 
-const STATUS: Record<ServerEventsStatus, { title: string; className: string }> = {
-  idle: { title: "Обновления отключены", className: "bg-secondary text-primary" },
-  connecting: { title: "Подключение к обновлениям...", className: "bg-warn-bg text-warn animate-pulse" },
-  open: { title: "Обновления в реальном времени", className: "bg-success-bg text-success" },
-  reconnecting: { title: "Нет связи с сервером, переподключение...", className: "bg-err-bg text-err animate-pulse" },
-}
+const pageTitle = (pathname: string) => {
+  if (pathname.startsWith("/profile")) return "Профиль";
+
+  const match = navigation
+    .flatMap((group) => group.navs)
+    .filter((nav) => pathname === nav.path || pathname.startsWith(nav.path + "/"))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+
+  return match?.title ?? "Pantry";
+};
 
 export const Header = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const eventsStatus = useServerEvents();
+  const { pathname } = useLocation();
 
   return (
-    <div className="py-4 sticky top-0 bg-bg z-40">
-      <header className="content flex gap-4 justify-between items-center relative">
-        <NavLink to={"/"} className="text-2xl font-oswald rounded-lg">Pantry</NavLink>
-        <Navigation />
-        {user && (
-          <div className="flex gap-2 items-center min-w-0">
-            <FaWifi
-              title={STATUS[eventsStatus].title}
-              className={cn("size-6 p-1 rounded-full shrink-0 transition-colors", STATUS[eventsStatus].className)}
-            />
-            <IcoBtn className="hidden md:flex" icon={<FaUserCircle />} onClick={() => navigate("/profile")}>{user.name}</IcoBtn>
-            <MobileMenu />
-          </div>
-          )}
-      </header>
-    </div>
-  )
-}
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-page px-4 sm:px-6 lg:px-8">
+      <MobileMenu />
+      <p className="min-w-0 flex-1 truncate font-display text-base font-medium">{pageTitle(pathname)}</p>
+
+      {user && (
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+
+          <NavLink
+            to="/profile"
+            className="flex h-9 items-center gap-2.5 rounded-lg px-2 transition-colors hover:bg-sunken"
+          >
+            <span className="grid size-7 place-items-center rounded-full bg-lav-soft text-xs font-medium text-lav-ink">
+              {user.name.trim().charAt(0).toUpperCase()}
+            </span>
+            <span className="hidden min-w-0 flex-col text-left leading-tight sm:flex">
+              <span className="max-w-40 truncate text-sm">{user.name}</span>
+              <span className="text-xs text-muted">{roleLabels[user.role]}</span>
+            </span>
+          </NavLink>
+        </div>
+      )}
+    </header>
+  );
+};

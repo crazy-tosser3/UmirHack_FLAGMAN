@@ -1,6 +1,7 @@
+import { ico } from "@lib/icon";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
-import { FaArrowUp } from "react-icons/fa6";
+import { LuArrowUp } from "react-icons/lu";
 
 const SHOW_AFTER = 300;
 const MIN_SCROLLABLE = 200;
@@ -63,14 +64,14 @@ export const ScrollToTop = () => {
           type="button"
           aria-label="Наверх"
           onClick={scrollUp}
-          initial={{ opacity: 0, y: 16, scale: 0.9 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 16, scale: 0.9 }}
-          transition={{ type: "spring", stiffness: 400, damping: 30 }}
-          style={{ bottom: "calc(var(--bottom-nav-h, 0px) + max(1rem, env(safe-area-inset-bottom) + 1rem))" }}
-          className="fixed left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full bg-text text-bg px-4 py-2 text-sm shadow-lg active:scale-95 transition-transform"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 8 }}
+          transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }}
+          style={{ bottom: "max(1rem, calc(env(safe-area-inset-bottom) + 1rem))" }}
+          className="btn btn-secondary btn-sm fixed left-1/2 z-40 -translate-x-1/2 shadow-md"
         >
-          <FaArrowUp size={12} />
+          <LuArrowUp {...ico} />
           Наверх
         </motion.button>
       )}

@@ -1,11 +1,14 @@
 import api from "@lib/api";
+import { ico } from "@lib/icon";
 import type { Unit } from "@lib/types";
 import { units } from "@lib/utils";
-import * as Dialog from "@radix-ui/react-dialog";
+import { Field } from "@shared/field";
+import { Modal } from "@shared/modal";
+import { Notice } from "@shared/notice";
 import { useToastStore } from "@shared/toasts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaPlus, FaTrash, FaXmark } from "react-icons/fa6";
+import { LuPlus, LuTrash2 } from "react-icons/lu";
 
 interface IngredientCatalogItem {
   id: string;
@@ -40,7 +43,7 @@ export const CreateDishDialog = () => {
   const [rows, setRows] = useState<IngredientRow[]>([EMPTY_ROW]);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const newToast = useToastStore(state => state.newToast);
+  const newToast = useToastStore((state) => state.newToast);
 
   const queryClient = useQueryClient();
 
@@ -65,19 +68,17 @@ export const CreateDishDialog = () => {
 
   const createMutation = useMutation({
     mutationFn: async (payload: CreateDishPayload) => {
-      const res = await api.post("/dishes", {items: [payload]});
+      const res = await api.post("/dishes", { items: [payload] });
       return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["dishes"] });
       setOpen(false);
       resetForm();
-      newToast("Блюдо добавлено!", "success")
+      newToast("Блюдо добавлено", "success");
     },
     onError: () => {
-      setFormError(
-        "Не удалось создать блюдо",
-      );
+      setFormError("Не удалось создать блюдо");
     },
   });
 
@@ -129,143 +130,109 @@ export const CreateDishDialog = () => {
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
-      <Dialog.Trigger asChild>
-        <button
-          type="button"
-          title="Добавить блюдо"
-          className="grid bg-accent size-8 place-items-center rounded-lg transition-colors hover:bg-accent/70"
-        >
-          <FaPlus size={12} />
-        </button>
-      </Dialog.Trigger>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="btn btn-primary btn-sm">
+        <LuPlus {...ico} />
+        Новое блюдо
+      </button>
 
-      <Dialog.Portal>
-        <Dialog.Overlay className="animate-overlay-show fixed inset-0 z-40 bg-primary/40 backdrop-blur-sm" />
+      <Modal
+        open={open}
+        onOpenChange={handleOpenChange}
+        title="Новое блюдо"
+        description="Название, статус и состав из расчёта на одну порцию"
+      >
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <Field label="Название">
+            <input
+              autoFocus
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Пицца Маргарита"
+              className="input"
+            />
+          </Field>
 
-        <Dialog.Content className="animate-content-show fixed inset-0 z-50 m-auto h-fit max-h-[85vh] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-xl border border-primary bg-bg p-4 shadow-2xl outline-none">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <Dialog.Title className="text-xl font-oswald">Новое блюдо</Dialog.Title>
-              <Dialog.Description className="mt-1 text-sm text-primary">
-                Название, статус и состав из расчета на одну порцию
-              </Dialog.Description>
-            </div>
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              className="size-4 cursor-pointer accent-[var(--lav-ink)]"
+            />
+            Блюдо активно и доступно для заказа
+          </label>
 
-            <Dialog.Close asChild>
-              <button
-                type="button"
-                className="grid size-8 shrink-0 place-items-center rounded-lg border border-primary transition-colors hover:bg-secondary"
-              >
-                <FaXmark size={14} />
-              </button>
-            </Dialog.Close>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm text-muted">Состав на порцию</legend>
+
+            {rows.map((row, index) => {
+              const unit = unitOf(row.ingredientId);
+              return (
+                <div key={index} className="flex items-center gap-2">
+                  <select
+                    aria-label="Ингредиент"
+                    value={row.ingredientId}
+                    onChange={(e) => updateRow(index, { ingredientId: e.target.value })}
+                    className="input flex-1 cursor-pointer"
+                  >
+                    <option value="">Ингредиент</option>
+                    {ingredients?.items.map((i) => (
+                      <option key={i.id} value={i.id}>
+                        {i.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    aria-label="Количество"
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={row.quantity}
+                    onChange={(e) => updateRow(index, { quantity: e.target.value })}
+                    placeholder="0"
+                    className="input w-20 shrink-0 tabular-nums"
+                  />
+
+                  <span className="w-6 shrink-0 text-sm text-muted">{unit ? units[unit] : ""}</span>
+
+                  <button
+                    type="button"
+                    aria-label="Удалить строку"
+                    onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}
+                    disabled={rows.length === 1}
+                    className="btn btn-danger btn-icon btn-sm shrink-0"
+                  >
+                    <LuTrash2 {...ico} />
+                  </button>
+                </div>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => setRows((prev) => [...prev, EMPTY_ROW])}
+              className="btn btn-ghost btn-sm w-fit"
+            >
+              <LuPlus {...ico} />
+              Добавить ингредиент
+            </button>
+          </fieldset>
+
+          {formError && <Notice>{formError}</Notice>}
+
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn btn-secondary" onClick={() => handleOpenChange(false)}>
+              Отмена
+            </button>
+            <button type="submit" disabled={createMutation.isPending} className="btn btn-primary">
+              {createMutation.isPending ? "Создание" : "Создать блюдо"}
+            </button>
           </div>
-
-          <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="text-primary">Название</span>
-              <input
-                autoFocus
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Пицца Маргарита"
-                className="rounded-xl border border-primary bg-bg px-2 py-1"
-              />
-            </label>
-
-            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={isActive}
-                onChange={(e) => setIsActive(e.target.checked)}
-                className="size-4 cursor-pointer accent-accent"
-              />
-              Блюдо активно и доступно для заказа
-            </label>
-
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-sm">Состав на порцию</legend>
-
-              {rows.map((row, index) => {
-                const unit = unitOf(row.ingredientId);
-                return (
-                  <div key={index} className="flex flex-col sm:flex-row items-center gap-2">
-                    <select
-                      value={row.ingredientId}
-                      onChange={(e) => updateRow(index, { ingredientId: e.target.value })}
-                      className="min-w-0 flex-1 cursor-pointer rounded-xl border border-primary bg-bg px-2 py-2 text-sm"
-                    >
-                      <option value="">- ингредиент -</option>
-                      {ingredients?.items.map((i) => (
-                        <option key={i.id} value={i.id}>
-                          {i.name}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="flex  items-center gap-2">
-                      <input
-                        type="number"
-                        min={0}
-                        step="any"
-                        value={row.quantity}
-                        onChange={(e) => updateRow(index, { quantity: e.target.value })}
-                        placeholder="0"
-                        className="w-24 rounded-xl border border-primary bg-bg px-2 py-2 text-sm tabular-nums"
-                      />
-
-                      <span className="w-8 shrink-0 text-sm text-primary">
-                        {unit ? units[unit] : "-"}
-                      </span>
-
-                      <button
-                        type="button"
-                        onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}
-                        disabled={rows.length === 1}
-                        className="grid size-8 shrink-0 place-items-center rounded-lg border border-primary transition-colors hover:bg-err-bg hover:text-err disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-inherit"
-                      >
-                        <FaTrash size={12} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={() => setRows((prev) => [...prev, EMPTY_ROW])}
-                className="w-fit rounded-xl border border-primary px-2 py-1 text-sm transition-colors hover:bg-secondary"
-              >
-                + добавить ингредиент
-              </button>
-            </fieldset>
-
-            {formError && (
-              <p className="rounded-xl bg-err-bg p-2 text-sm text-err">{formError}</p>
-            )}
-
-            <div className="flex justify-end gap-2">
-              <Dialog.Close asChild>
-                <button
-                  type="button"
-                  className="rounded-xl border border-primary px-4 py-2 text-sm transition-colors hover:bg-secondary"
-                >
-                  Отмена
-                </button>
-              </Dialog.Close>
-
-              <button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="rounded-xl bg-accent px-4 py-2 text-sm transition-colors hover:bg-accent/70 disabled:opacity-60"
-              >
-                {createMutation.isPending ? "Создание..." : "Создать блюдо"}
-              </button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </form>
+      </Modal>
+    </>
   );
 };
