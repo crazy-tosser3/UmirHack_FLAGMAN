@@ -105,7 +105,7 @@ export function LoginForm() {
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3 text-xs text-faint">
           <span className="h-px flex-1 bg-line" />
-          <span>для менеджеров и администраторов</span>
+          <span>или войдите через Telegram</span>
           <span className="h-px flex-1 bg-line" />
         </div>
         <TelegramAuth onAuth={handleTelegram} />

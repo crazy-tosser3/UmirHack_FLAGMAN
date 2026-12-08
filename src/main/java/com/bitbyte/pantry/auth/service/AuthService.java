@@ -247,24 +247,18 @@ public class AuthService {
         refreshTokenService.revoke(refreshToken);
     }
 
-    public static boolean canUseTelegram(Role role) {
-        return role == Role.MANAGER || role == Role.ADMIN;
-    }
-
     public Session<LoginResponse> loginTelegram(long telegramId) {
         UserEntity user = userRepository.findByTelegramId(telegramId)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "TELEGRAM_NOT_LINKED",
                         "Этот Telegram не привязан к аккаунту. Войдите по паролю и привяжите Telegram в профиле"));
         accessGuard.check(user);
         RestaurantMembershipEntity membership = restaurantService.firstMembership(user.getId());
-        ensureTelegramAllowed(membership != null ? membership.getRole() : user.getRole());
         return membership != null ? startSession(user, membership) : startSession(user);
     }
 
     @Transactional
     public UserResponse linkTelegram(UUID userId, long telegramId, String telegramUsername) {
         UserEntity user = activeUser(userId);
-        ensureTelegramAllowed(user.getRole());
         userRepository.findByTelegramId(telegramId)
                 .filter(other -> !other.getId().equals(userId))
                 .ifPresent(other -> {
@@ -293,13 +287,6 @@ public class AuthService {
                         "Требуется действительный access token"));
         accessGuard.check(user);
         return user;
-    }
-
-    private static void ensureTelegramAllowed(Role role) {
-        if (!canUseTelegram(role)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
-                    "Вход через Telegram доступен только менеджерам и администраторам");
-        }
     }
 
     private static ApiException telegramTaken() {

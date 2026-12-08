@@ -26,7 +26,7 @@ import com.bitbyte.pantry.analytics.service.AnalyticsService;
 import com.bitbyte.pantry.auth.entity.UserEntity;
 import com.bitbyte.pantry.auth.model.UserStatus;
 import com.bitbyte.pantry.auth.repository.UserRepository;
-import com.bitbyte.pantry.auth.service.AuthService;
+import com.bitbyte.pantry.auth.security.Roles;
 import com.bitbyte.pantry.catalog.entity.IngredientEntity;
 import com.bitbyte.pantry.catalog.repository.IngredientRepository;
 import com.bitbyte.pantry.common.exception.ApiException;
@@ -89,13 +89,14 @@ public class BotCommands {
         String command = parts[0].toLowerCase(Locale.ROOT).replaceFirst("^/", "").replaceFirst("@.*$", "");
         String argument = parts.length > 1 ? parts[1].trim() : "";
 
-        Optional<UserEntity> user = allowedUser(telegramId);
+        Optional<UserEntity> linked = linkedUser(telegramId);
+        Optional<UserEntity> user = linked.filter(u -> Roles.STAFF.contains(u.getRole()));
         if (command.equals("start")) {
             return user.map(u -> "Здравствуйте, " + esc(u.getName()) + "!\n\n" + help())
-                    .orElseGet(() -> notLinked(telegramId));
+                    .orElseGet(() -> linked.isPresent() ? botForStaffOnly() : notLinked(telegramId));
         }
         if (user.isEmpty()) {
-            return notLinked(telegramId);
+            return linked.isPresent() ? botForStaffOnly() : notLinked(telegramId);
         }
         try {
             return switch (command) {
@@ -118,14 +119,19 @@ public class BotCommands {
         }
     }
 
-    private Optional<UserEntity> allowedUser(long telegramId) {
+    private Optional<UserEntity> linkedUser(long telegramId) {
         return userRepo.findByTelegramId(telegramId)
-                .filter(u -> u.getStatus() == UserStatus.ACTIVE && AuthService.canUseTelegram(u.getRole()));
+                .filter(u -> u.getStatus() == UserStatus.ACTIVE);
     }
 
     private static String notLinked(long telegramId) {
-        return "Этот Telegram не привязан к аккаунту менеджера или администратора.\n\n"
+        return "Этот Telegram не привязан к аккаунту.\n\n"
                 + "Войдите на сайт и привяжите Telegram в профиле. Ваш Telegram ID: <code>" + telegramId + "</code>";
+    }
+
+    private static String botForStaffOnly() {
+        return "Данные об остатках и заказах через бота доступны только менеджерам и администраторам.\n\n"
+                + "Вход в аккаунт через Telegram доступен всем пользователям на сайте.";
     }
 
     private static String help() {

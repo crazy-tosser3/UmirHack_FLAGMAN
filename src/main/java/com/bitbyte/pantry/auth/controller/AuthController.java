@@ -95,7 +95,7 @@ public class AuthController {
         return ResponseEntity.ok(authService.inviteInfo(req.getCode()));
     }
 
-    // Telegram Login Widget: вход для менеджеров и админов с привязанным Telegram
+    // Telegram Login Widget: вход для любого пользователя с привязанным Telegram
     @PostMapping("/telegram")
     public ResponseEntity<LoginResponse> loginTelegram(@Valid @RequestBody TelegramAuthRequest req) {
         telegramVerifier.verify(req);

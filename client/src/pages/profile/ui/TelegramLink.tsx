@@ -1,7 +1,7 @@
 import api from "@lib/api";
 import { ico } from "@lib/icon";
 import type { TelegramAuthData, User } from "@lib/types";
-import { apiErrorMessage, canUseTelegram } from "@lib/utils";
+import { apiErrorMessage } from "@lib/utils";
 import { useAuth } from "@shared/auth/auth-service";
 import { StatusTag } from "@shared/status-tag";
 import { useToastStore } from "@shared/toasts";
@@ -32,8 +32,6 @@ export const TelegramLink = ({ user }: { user: User }) => {
     }
   };
 
-  if (!canUseTelegram(user.role)) return null;
-
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-surface">
       <h2 className="border-b border-line px-6 py-4 font-display text-base font-medium">Telegram</h2>
@@ -57,9 +55,10 @@ export const TelegramLink = ({ user }: { user: User }) => {
         ) : (
           <div className="flex flex-col items-start gap-3">
             <p className="text-sm text-muted">
-              Привяжите Telegram, чтобы входить в один клик и получать уведомления от бота
+              Привяжите Telegram, чтобы входить в аккаунт в один клик. Данные об остатках через бота доступны
+              менеджерам и администраторам.
             </p>
-            <TelegramAuth role={user.role} onAuth={handleLink} label="Привязать Telegram" className="items-start" />
+            <TelegramAuth onAuth={handleLink} label="Привязать Telegram" className="items-start" />
           </div>
         )}
       </div>

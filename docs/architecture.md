@@ -168,7 +168,7 @@ com.bitbyte.pantry.<feature>.config      — @ConfigurationProperties
 - API-ключ принимается в `Authorization: Bearer` или `X-API-Key` и даёт роль
   `supplier`; управление ключами возможно только по JWT после входа по паролю.
 - Telegram Login проверяется по HMAC-SHA256 (`TelegramDataValidator`),
-  с ограничением возраста `auth_date`.
+  с ограничением возраста `auth_date`; вход доступен всем ролям.
 
 ### Идентификаторы и гибридный режим
 
@@ -276,7 +276,7 @@ flowchart LR
 long polling, чтобы не блокировать общий планировщик. Команды обрабатывает
 `BotCommands`: он ходит в те же сервисы, что и REST API, поэтому логика не
 дублируется. Бот отвечает только менеджерам/админам с привязанным Telegram
-(`users.telegram_id`).
+(`users.telegram_id`). Вход через Telegram Login Widget доступен всем ролям.
 
 ## 13. Демо-режим
 

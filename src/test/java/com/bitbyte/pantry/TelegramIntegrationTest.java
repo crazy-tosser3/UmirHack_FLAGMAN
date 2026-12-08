@@ -60,21 +60,28 @@ class TelegramIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void onlyManagersAndAdminsCanUseTelegram() {
+    void allUsersCanLoginWithTelegramButOnlyStaffCanUseBot() {
         existingUser("cook@test.local", Role.EMPLOYEE);
         String employee = login("cook@test.local", PASSWORD).body().get("accessToken").asString();
-        assertThat(post("/auth/telegram/link", employee, widget(TG_ID, Instant.now())).status()).isEqualTo(403);
+        assertThat(post("/auth/telegram/link", employee, widget(TG_ID, Instant.now())).status()).isEqualTo(200);
 
-        // Менеджера, привязавшего Telegram, понизили — вход через Telegram закрывается
+        Response login = post("/auth/telegram", null, widget(TG_ID, Instant.now()));
+        assertThat(login.status()).isEqualTo(200);
+        assertThat(login.body().get("user").get("role").asString()).isEqualTo("employee");
+        assertThat(bot.handle(TG_ID, "/start")).contains("только менеджерам и администраторам");
+        assertThat(bot.handle(TG_ID, "/today")).contains("только менеджерам и администраторам");
+        assertThat(bot.handle(TG_ID, "/stock")).contains("только менеджерам и администраторам");
+
+        // Менеджера понизили — вход через Telegram остаётся, команды бота закрываются
         UserEntity manager = existingUser("manager@test.local", Role.MANAGER);
         String token = login("manager@test.local", PASSWORD).body().get("accessToken").asString();
-        post("/auth/telegram/link", token, widget(TG_ID, Instant.now()));
+        post("/auth/telegram/link", token, widget(TG_ID + 1, Instant.now()));
         manager = userRepo.findById(manager.getId()).orElseThrow();
         manager.setRole(Role.EMPLOYEE);
         userRepo.save(manager);
 
-        assertThat(post("/auth/telegram", null, widget(TG_ID, Instant.now())).status()).isEqualTo(403);
-        assertThat(bot.handle(TG_ID, "/today")).contains("не привязан");
+        assertThat(post("/auth/telegram", null, widget(TG_ID + 1, Instant.now())).status()).isEqualTo(200);
+        assertThat(bot.handle(TG_ID + 1, "/today")).contains("только менеджерам и администраторам");
     }
 
     @Test

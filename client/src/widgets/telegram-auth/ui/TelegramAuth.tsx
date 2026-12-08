@@ -1,6 +1,6 @@
 import { ico } from "@lib/icon";
-import type { TelegramAuthData, UserRole } from "@lib/types";
-import { canUseTelegram, cn } from "@lib/utils";
+import type { TelegramAuthData } from "@lib/types";
+import { cn } from "@lib/utils";
 import { Spinner } from "@shared/spinner";
 import { useEffect, useState } from "react";
 import { LuSend } from "react-icons/lu";
@@ -45,27 +45,23 @@ const loadWidget = () => {
 
 interface TelegramAuthProps {
   onAuth: (data: TelegramAuthData) => Promise<void> | void;
-  role?: UserRole;
   label?: string;
   className?: string;
 }
 
 export const TelegramAuth = ({
   onAuth,
-  role,
   label = "Войти через Telegram",
   className,
 }: TelegramAuthProps) => {
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
 
-  const allowed = Boolean(BOT_ID) && (!role || canUseTelegram(role));
+  const allowed = Boolean(BOT_ID);
 
   useEffect(() => {
     if (allowed) loadWidget().catch(() => undefined);
   }, [allowed]);
-
-  if (role && !canUseTelegram(role)) return null;
 
   if (!BOT_ID) {
     return (

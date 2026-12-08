@@ -68,8 +68,6 @@ export const statusLabels: Record<UserStatus, string> = {
 
 export const isStaff = (role: UserRole) => role === "manager" || role === "admin";
 
-export const canUseTelegram = isStaff;
-
 export function apiErrorCode(err: unknown): string | undefined {
   return isAxiosError<ApiErrorBody>(err) ? err.response?.data?.error?.code : undefined;
 }

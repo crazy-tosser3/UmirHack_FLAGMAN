@@ -32,7 +32,7 @@
 | POST | `/auth/refresh` | public | Новый access-токен по refresh-cookie; cookie ротируется |
 | POST | `/auth/logout` | public | Отозвать refresh-токен и удалить cookie |
 | GET | `/auth/me` | auth | Текущий пользователь |
-| POST | `/auth/telegram/link` | staff | Привязать Telegram: данные виджета |
+| POST | `/auth/telegram/link` | auth | Привязать Telegram: данные виджета |
 | DELETE | `/auth/telegram/link` | auth | Отвязать Telegram |
 
 Особенности:
@@ -46,7 +46,8 @@
 - в облачном контуре ресторан регистрируется через `/auth/signup`;
 - `user.restaurantId` и `user.restaurants` описывают текущий и доступные
   рестораны; без `restaurantId` клиент работает в локальном self-hosted режиме;
-- вход через Telegram доступен только `manager`/`admin`.
+- вход через Telegram доступен всем ролям с привязанным Telegram; команды
+  бота с данными об остатках — только `manager`/`admin`.
 
 Пример:
 
