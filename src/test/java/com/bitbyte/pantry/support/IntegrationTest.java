@@ -45,6 +45,7 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.seed.enabled=false",
         "app.simulator.enabled=false",
+        "app.deployment.mode=self_hosted",
         "app.auth.cookie-secure=false",
         "app.inventory.expiry-check-interval-ms=3600000",
         "app.inventory.expiry-warning-hours=24",

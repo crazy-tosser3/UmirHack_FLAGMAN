@@ -24,8 +24,10 @@
 | Метод | Путь | Доступ | Описание |
 |---|---|---|---|
 | POST | `/auth/invite/verify` | public | Проверить код приглашения: `{code}` → роль, срок, остаток использований |
-| POST | `/auth/register` | public | Регистрация: `{name, email, password, code}` |
-| POST | `/auth/login` | public | Вход: `{email, password}` → `{accessToken, tokenType, expiresIn, user}` + refresh-cookie |
+| POST | `/auth/register` | public | Регистрация по приглашению: `{name, email, password, code}` |
+| POST | `/auth/signup` | public | Регистрация ресторана: `{name, email, password, restaurantName}` → создатель становится `admin` |
+| POST | `/auth/login` | public | Вход: `{email, password}` → `{accessToken, tokenType, expiresIn, user, restaurants}` + refresh-cookie |
+| POST | `/auth/switch` | auth | Переключить ресторан: `{restaurantId}` → новый access-токен и `user` с этим контекстом |
 | POST | `/auth/telegram` | public | Вход по данным Telegram Login Widget (подпись проверяется) |
 | POST | `/auth/refresh` | public | Новый access-токен по refresh-cookie; cookie ротируется |
 | POST | `/auth/logout` | public | Отозвать refresh-токен и удалить cookie |
@@ -40,7 +42,10 @@
 - access-токен живёт 15 минут (настраивается);
 - при повторном использовании refresh-токена отзывается всё семейство
   (`REFRESH_TOKEN_REUSED`);
-- регистрация возможна только по приглашению;
+- регистрация по приглашению доступна в self-hosted контуре;
+- в облачном контуре ресторан регистрируется через `/auth/signup`;
+- `user.restaurantId` и `user.restaurants` описывают текущий и доступные
+  рестораны; без `restaurantId` клиент работает в локальном self-hosted режиме;
 - вход через Telegram доступен только `manager`/`admin`.
 
 Пример:
@@ -238,7 +243,66 @@ API-ключ имеет вид `pantry-<UUID4>`. Открытое значени
 Подписчики хранятся в памяти инстанса. При горизонтальном масштабировании
 нужен Redis Pub/Sub (см. комментарий в `SseBroadcaster`).
 
-## 10. Ошибки
+## 10. Развёртывание и статус доступа
+
+| Метод | Путь | Доступ | Описание |
+|---|---|---|---|
+| GET | `/deployment/status` | public | Режим, активация, статус инстанса и tenant, окна синхронизации |
+
+`GET /deployment/status`:
+
+```json
+{
+  "mode": "SELF_HOSTED",
+  "activationState": "ACTIVE",
+  "status": "ACTIVE",
+  "activated": true,
+  "activationRequired": false,
+  "snapshotPresent": false,
+  "instanceId": "…",
+  "restaurantId": "…",
+  "orgId": "…",
+  "lastSyncAt": null,
+  "graceUntil": null,
+  "lastStatusVersion": 0,
+  "offlineTtlSeconds": 86400,
+  "graceSeconds": 604800,
+  "supportUrl": "https://support.example.com"
+}
+```
+
+Эндпоинт публичный: экран входа и экран блокировки должны показать причину,
+не имея действующего токена.
+
+Блокировка проверяется на каждом защищённом запросе (`AccessGuard`), а не
+только при логине. Ответ с блокировкой — `403` (или `503` для проблем
+инстанса) с объектом `details`:
+
+```json
+{
+  "error": {
+    "code": "ACCOUNT_DISABLED",
+    "message": "ID Аккаунта отключен",
+    "details": {
+      "accountId": "…",
+      "orgId": "…",
+      "reasonCode": "payment",
+      "blockedAt": "2026-01-01T00:00:00Z",
+      "statusVersion": 12,
+      "supportUrl": "https://support.example.com",
+      "deploymentMode": "self_hosted",
+      "checkedAt": "2026-01-01T00:00:10Z"
+    },
+    "requestId": "req-…"
+  }
+}
+```
+
+`reasonCode` — машинный код (`terms`, `payment`, `security`, `abuse`,
+`owner_request`, `local_admin`), человекочитаемый текст остаётся в UI.
+`statusVersion` монотонно растёт и помогает отличить устаревшее состояние.
+
+## 11. Ошибки
 
 Формат:
 
@@ -264,8 +328,14 @@ API-ключ имеет вид `pantry-<UUID4>`. Открытое значени
 | 401 | `INVALID_API_KEY` | API-ключ поставщика неверен или отозван |
 | 401 | `TELEGRAM_AUTH_EXPIRED` | Устаревшие данные виджета |
 | 403 | `FORBIDDEN` | Недостаточно прав |
-| 403 | `ACCOUNT_DISABLED` | Аккаунт заблокирован |
+| 403 | `RESTAURANT_ACCESS_DENIED` | Нет членства в запрошенном ресторане |
+| 403 | `ACCOUNT_DISABLED` | Аккаунт заблокирован; `details` — `BlockDetails` |
+| 403 | `ORG_DISABLED` | Заблокирована организация (`Org ID`) |
+| 403 | `ACCOUNT_NOT_ACTIVATED` | Приглашение ещё не активировано (`PENDING_VERIFICATION`) |
+| 403 | `INSTANCE_SUSPENDED`, `RESTAURANT_SUSPENDED` | Инстанс или ресторан приостановлен |
 | 404 | `DISH_NOT_FOUND`, `ORDER_NOT_FOUND`, `DELIVERY_NOT_FOUND`, `USER_NOT_FOUND`, `INGREDIENT_NOT_FOUND` | Сущность не найдена |
+| 404 | `RESTAURANT_NOT_FOUND` | Ресторан не найден |
+| 404 | `INVITE_NOT_FOUND` | Приглашение недействительно, использовано или истекло |
 | 404 | `API_KEY_NOT_FOUND`, `SUPPLY_PLAN_NOT_FOUND` | Ключ или заявка поставщика не найдены |
 | 409 | `INSUFFICIENT_STOCK` | Не хватает продуктов; `details` — чего и сколько |
 | 409 | `DISH_UNAVAILABLE` | Блюдо в стоп-листе/неактивно |
@@ -273,11 +343,16 @@ API-ключ имеет вид `pantry-<UUID4>`. Открытое значени
 | 409 | `DELIVERY_ALREADY_EXISTS`, `ORDER_ALREADY_EXISTS` | Дубликат номера |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | Тот же ключ с другим телом |
 | 409 | `LAST_ADMIN_REQUIRED` | Попытка убрать последнего админа |
+| 409 | `MEMBER_ALREADY_EXISTS` | Пользователь уже состоит в ресторане |
 | 409 | `EMAIL_ALREADY_EXISTS`, `TELEGRAM_ALREADY_LINKED` | Конфликт данных |
+| 409 | `STATUS_MANAGED_BY_REGISTRY` | Локальная попытка снять блокировку реестра |
+| 503 | `INSTANCE_NOT_ACTIVATED` | `DEPLOYMENT_ACTIVATION_REQUIRED=true`, инстанс не активирован |
+| 503 | `STATUS_SYNC_REQUIRED` | Истёк offline TTL + grace, статус не подтверждён |
+| 503 | `STATUS_UNVERIFIED` | В снапшоте нет статуса аккаунта/организации |
 | 503 | `STOCK_LOCK_TIMEOUT` | Склад занят параллельной операцией |
 | 503 | `TELEGRAM_DISABLED` | Telegram не настроен |
 
-## 11. Идемпотентность
+## 12. Идемпотентность
 
 Заголовок `Idempotency-Key` (до 200 символов) поддерживают:
 
@@ -290,3 +365,41 @@ API-ключ имеет вид `pantry-<UUID4>`. Открытое значени
 операция. Повтор с тем же ключом и телом возвращает тот же ресурс; с другим
 телом — `409 IDEMPOTENCY_KEY_REUSED`. Старые ключи чистит `ExpiryMonitor`
 (старше 24 часов).
+
+## 13. SaaS: рестораны и сотрудники
+
+Ресторан — арендатор (`restaurant_id`), организация — владелец
+(`org_id`). Пользователь связан с рестораном через членство с ролью.
+Все данные каталога, склада и заказов автоматически фильтруются по
+текущему `restaurant_id` (Hibernate `@TenantId`).
+
+| Метод | Путь | Доступ | Описание |
+|---|---|---|---|
+| GET | `/restaurants` | auth | Рестораны пользователя: `[{id, orgId, name, status, role}]` |
+| POST | `/restaurants` | auth | Создать ресторан: `{name}`; создатель получает `admin` |
+| GET | `/restaurants/{id}/members` | admin ресторана | Сотрудники: `userId`, `accountId`, `name`, `email`, `role`, `status`, `membershipStatus`, `createdAt` |
+| POST | `/restaurants/{id}/members` | admin ресторана | Добавить напрямую: `{name, email, password?, role}`; `role` — `admin\|manager\|employee` |
+| POST | `/restaurants/{id}/invites` | admin ресторана | Создать ссылку-приглашение: `{role, expiresAt?, clicks?}` → `{inviteUrl, expiresAt, clicks}` |
+| DELETE | `/restaurants/{id}/invites/{code}` | admin ресторана | Отозвать приглашение |
+| PATCH | `/restaurants/{id}/members/{userId}` | admin ресторана | Сменить роль: `{role}` |
+| DELETE | `/restaurants/{id}/members/{userId}` | admin ресторана | Убрать из ресторана |
+
+Особенности:
+
+- ссылка-приглашение имеет вид `/register?code=…`; после регистрации по ней
+  пользователь автоматически получает членство в этом ресторане с ролью из
+  приглашения;
+- существующий аккаунт может принять ресторанное приглашение, если верно указал
+  свой пароль; глобальные self-hosted приглашения по-прежнему только для новых
+  аккаунтов;
+- `password` обязателен, если аккаунта с таким email ещё нет; существующий
+  пользователь добавляется без смены пароля (при прямом `POST /members`);
+- нельзя понизить или удалить последнего администратора ресторана
+  (`409 LAST_ADMIN_REQUIRED`);
+- чужой ресторан даёт `403 RESTAURANT_ACCESS_DENIED`;
+- глобальные `/admin/**` в SaaS-контексте отдают `403`: управление идёт через
+  `/restaurants/{id}/members`;
+- смена ресторана перевыпускает access-токен с claim `rst`, refresh-сессия
+  запоминает `restaurantId`;
+- при `restaurant.status=suspended` защищённые запросы получают
+  `403 RESTAURANT_SUSPENDED`.

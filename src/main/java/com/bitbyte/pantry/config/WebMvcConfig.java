@@ -22,11 +22,13 @@ public class WebMvcConfig implements WebMvcConfigurer {
     private static final String API_V1 = "/api/v1";
     private static final String[] PUBLIC_PATHS = {
             API_V1 + "/auth/register",
+            API_V1 + "/auth/signup",
             API_V1 + "/auth/login",
             API_V1 + "/auth/refresh",
             API_V1 + "/auth/logout",
             API_V1 + "/auth/invite/**",
-            API_V1 + "/auth/telegram"
+            API_V1 + "/auth/telegram",
+            API_V1 + "/deployment/status"
     };
 
     private final AuthInterceptor authInterceptor;

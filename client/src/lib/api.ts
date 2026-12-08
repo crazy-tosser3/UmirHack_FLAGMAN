@@ -1,4 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import type { ApiErrorBody } from './types';
 
 export const BASE_URL = import.meta.env.VITE_API_URL ?? '/api/v1';
 
@@ -20,6 +21,18 @@ export const getAccessToken = () => accessToken;
 
 const NO_REFRESH_ENDPOINTS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout', '/auth/invite'];
 
+function dispatchBlock(error: AxiosError<ApiErrorBody>): boolean {
+  const body = error.response?.data?.error;
+  if (body?.code !== 'ACCOUNT_DISABLED' && body?.code !== 'ORG_DISABLED') {
+    return false;
+  }
+  const details = (body.details ?? {}) as Record<string, unknown>;
+  window.dispatchEvent(new CustomEvent('auth:blocked', {
+    detail: { code: body.code, ...details },
+  }));
+  return true;
+}
+
 let refreshing: Promise<string | null> | null = null;
 
 export function refreshAccessToken(): Promise<string | null> {
@@ -29,8 +42,11 @@ export function refreshAccessToken(): Promise<string | null> {
       accessToken = response.data.accessToken;
       return accessToken;
     })
-    .catch(() => {
+    .catch((error) => {
       accessToken = null;
+      if (axios.isAxiosError<ApiErrorBody>(error)) {
+        dispatchBlock(error);
+      }
       return null;
     })
     .finally(() => {
@@ -50,9 +66,13 @@ type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
 api.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError) => {
+  async (error: AxiosError<ApiErrorBody>) => {
     const config = error.config as RetriableConfig | undefined;
     const url = config?.url ?? '';
+    if (dispatchBlock(error)) {
+      return Promise.reject(error);
+    }
+
     const canRefresh = error.response?.status === 401
       && config
       && !config._retried

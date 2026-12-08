@@ -9,7 +9,17 @@ export const Navigation = ({ onNavigate }: { onNavigate?: () => void }) => {
 
   if (!user) return null;
 
-  const groups = navigation.filter((group) => group.role.includes(user.role));
+  const isSaas = Boolean(user.restaurantId);
+
+  const groups = navigation
+    .filter((group) => group.role.includes(user.role))
+    .map((group) => ({
+      ...group,
+      navs: group.navs.filter(
+        (nav) => (!nav.saasOnly || isSaas) && (!nav.selfHostedOnly || !isSaas),
+      ),
+    }))
+    .filter((group) => group.navs.length > 0);
 
   return (
     <nav className="flex flex-col gap-6">

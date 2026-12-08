@@ -13,6 +13,9 @@
 | V2 | `V2__order_item_excluded_ingredients.sql` | Исключённые ингредиенты в позиции заказа |
 | V3 | `V3__sync_legacy_users.sql` | Синхронизация старых `users`: nullable `password_hash`, `telegram_id`, уникальность |
 | V4 | `V4__suppliers.sql` | Роль `SUPPLIER`, API-ключи и заявки поставщиков |
+| V5 | `V5__supply_plan_number.sql` | Номер заявки поставщика `SP-…` |
+| V6 | `V6__supply_plan_rejection.sql` | Отклонение заявки поставщика |
+| V7 | `V7__hybrid_accounts_and_deployment.sql` | `account_id` / `org_id`, источник статуса, `deployment`, `account_status`, `org_status`, `registry_snapshot` |
 
 Правила:
 
@@ -25,7 +28,11 @@
 
 | Таблица | Entity | Назначение |
 |---|---|---|
-| `users` | `auth/entity/UserEntity` | Пользователи, роли, Telegram, статус |
+| `users` | `auth/entity/UserEntity` | Пользователи, роли, Telegram, статус, `account_id` / `org_id` |
+| `deployment` | `deployment/entity/DeploymentEntity` | Одна строка: режим (`SELF_HOSTED` / `CLOUD`), активация, tenant |
+| `account_status` | `auth/entity/AccountStatusEntity` | Статус `Account ID`, подтверждённый реестром |
+| `org_status` | `auth/entity/OrgStatusEntity` | Статус `Org ID` (организация/поставщик), подтверждённый реестром |
+| `registry_snapshot` | `deployment/entity/RegistrySnapshotEntity` | Подписанный снапшот реестра и время синхронизации |
 | `ingredients` | `catalog/entity/IngredientEntity` | Справочник ингредиентов |
 | `dishes` | `catalog/entity/DishEntity` | Блюда, ручной стоп, `stopped_since` |
 | `dish_ingredients` | `catalog/entity/DishIngredientEntity` | Рецепт: количество на порцию |
@@ -52,6 +59,12 @@ name varchar(100) NOT NULL
 password_hash varchar(255) NULL      -- NULL у пользователей без пароля (Telegram)
 role varchar(32) NOT NULL            -- ADMIN | MANAGER | EMPLOYEE | SUPPLIER
 status varchar(32) NOT NULL          -- ACTIVE | PENDING_VERIFICATION | DISABLED
+account_id uuid NOT NULL             -- Account ID: стабильный id участника в системе аккаунтов
+org_id uuid NULL                     -- Org ID: организация; задан у MANAGER и SUPPLIER
+status_source varchar(16) NOT NULL   -- LOCAL | REGISTRY; кто управляет статусом
+status_version bigint NOT NULL       -- версия статуса из реестра, для диагностики
+blocked_reason varchar(64) NULL
+blocked_at timestamptz NULL
 telegram_id bigint UNIQUE NULL
 telegram_username varchar(64) NULL
 created_at / updated_at timestamptz
@@ -64,7 +77,64 @@ created_at / updated_at timestamptz
 - `DISABLED` — блокировка, refresh-сессии отзываются;
 - `telegram_id` уникален: один Telegram — один аккаунт;
 - `SUPPLIER` — отдельный аккаунт поставщика, доступ к `/supplier/**` и
-  `/supply/**` по JWT или API-ключу.
+  `/supply/**` по JWT или API-ключу;
+- `account_id` заполняется миграцией как `id` для существующих строк и
+  никогда не меняется при смене email/роли;
+- `org_id` обязателен для `MANAGER` и `SUPPLIER`: это граница арендатора
+  (ресторан или поставщик). Остальные роли живут на уровне `account_id`;
+- `status_source = LOCAL` — блокировку поставил локальный админ;
+  `REGISTRY` — решение центральной системы аккаунтов, локально не снимается.
+
+### deployment / account_status / org_status / registry_snapshot
+
+```text
+deployment (ровно одна строка, id boolean PK):
+  instance_id uuid UNIQUE
+  restaurant_id uuid NULL           -- ресторан этого инстанса
+  org_id uuid NULL                  -- организация ресторана
+  mode varchar(16)                  -- SELF_HOSTED | CLOUD (из DEPLOYMENT_MODE)
+  activation_state varchar(24)      -- UNACTIVATED | ACTIVE | SUSPENDED
+  registry_url varchar(255) NULL
+  instance_token_enc text NULL      -- токен инстанса после активации
+  last_sync_at timestamptz NULL     -- последняя успешная синхронизация
+  last_status_version bigint
+  grace_until timestamptz NULL      -- конец grace period
+  restaurant_status varchar(16)     -- ACTIVE | SUSPENDED
+  instance_status varchar(24)       -- ACTIVE | SUSPENDED | REVOKED
+
+account_status:
+  account_id uuid PK
+  org_id uuid NULL
+  status varchar(16)                -- ACTIVE | BLOCKED
+  status_version bigint
+  reason_code varchar(64) NULL
+  blocked_at timestamptz NULL
+
+org_status:
+  org_id uuid PK
+  status / status_version / reason_code / blocked_at -- аналогично
+
+registry_snapshot:
+  id bigint PK
+  jws text                          -- подписанный снапшот реестра
+  sha256 / prev_sha256              -- цепочка версий
+  issued_at / fetched_at / verified_at
+```
+
+Как это связано:
+
+- **Account ID** — глобальный идентификатор участника (`users.account_id`).
+  На него ссылаются `account_status`, локальный `users` и будущие сессии.
+- **Org ID** — арендатор. У `MANAGER` это ресторан, у `SUPPLIER` — поставщик.
+  Org задаёт границы данных: менеджер видит свой ресторан, поставщик — свои
+  заявки; сотрудник наследует Org от менеджера, но проверяется по Account ID.
+- **Инстанс** (`deployment`) привязан к ресторану (`restaurant_id`) и его
+  организации (`org_id`). Self-hosted и cloud используют одну модель: разница
+  только в `mode` и источнике статуса.
+- `account_status` / `org_status` — проекция проверенного снапшота. Если
+  снапшота нет, `AccessGuard` доверяет локальному `users.status`; если есть —
+  реестр главнее, локально такую блокировку снять нельзя
+  (`409 STATUS_MANAGED_BY_REGISTRY`).
 
 ### supplier_api_keys
 
@@ -250,6 +320,10 @@ erDiagram
     users ||--o{ supply_plans : "заявки"
     supply_plans ||--o{ supply_plan_items : "позиции"
     ingredients ||--o{ supply_plan_items : ""
+    users ||--o| account_status : "Account ID"
+    users }o--o| org_status : "Org ID"
+    deployment ||--o| registry_snapshot : "статус"
+    deployment }o--o| org_status : "tenant"
 ```
 
 ## 5. Что важно помнить при доработке
@@ -263,3 +337,7 @@ erDiagram
 6. **Новые CHECK-ограничения** добавляйте в миграции и отражайте в enum.
 7. **Индексы** под новые запросы добавляйте отдельной миграцией; уже
    существующие: `(ingredient_id, expires_at)` и `(type, created_at)`.
+8. **Account ID vs Org ID.** Права и блокировки проверяйте по тому
+   идентификатору, к которому привязана роль: `MANAGER`/`SUPPLIER` — по
+   `org_id`, остальные — по `account_id`. `users.id` — только локальный PK,
+   в токенах и API используйте `account_id`.

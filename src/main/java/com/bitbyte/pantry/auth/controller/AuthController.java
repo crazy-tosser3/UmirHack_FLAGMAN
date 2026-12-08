@@ -48,6 +48,32 @@ public class AuthController {
     private final AuthProperties authProperties;
     private final TelegramAuthVerifier telegramVerifier;
 
+    @PostMapping("/signup")
+    public ResponseEntity<LoginResponse> signup(@Valid @RequestBody com.bitbyte.pantry.restaurant.dto.SignupRequest req) {
+        AuthService.Session<LoginResponse> session = authService.signup(req);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .header(HttpHeaders.SET_COOKIE, refreshCookie(session.refreshToken()).toString())
+                .cacheControl(CacheControl.noStore())
+                .body(session.body());
+    }
+
+    @PostMapping("/switch")
+    public ResponseEntity<LoginResponse> switchRestaurant(
+            @RequestAttribute(AuthInterceptor.USER_ID_ATTR) UUID userId,
+            @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken,
+            @Valid @RequestBody com.bitbyte.pantry.restaurant.dto.SwitchRestaurantRequest req) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_REFRESH_TOKEN",
+                    "Refresh token отсутствует или недействителен");
+        }
+        AuthService.Session<LoginResponse> session =
+                authService.switchRestaurant(userId, req.getRestaurantId(), refreshToken);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, refreshCookie(session.refreshToken()).toString())
+                .cacheControl(CacheControl.noStore())
+                .body(session.body());
+    }
+
     @PostMapping("/register")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest req) {
         RegisterResponse response = new RegisterResponse();
@@ -119,8 +145,10 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<UserResponse> me(@RequestAttribute(AuthInterceptor.USER_ID_ATTR) UUID userId) {
-        return ResponseEntity.ok(authService.getMe(userId));
+    public ResponseEntity<UserResponse> me(
+            @RequestAttribute(AuthInterceptor.USER_ID_ATTR) UUID userId,
+            @RequestAttribute(value = AuthInterceptor.RESTAURANT_ID_ATTR, required = false) UUID restaurantId) {
+        return ResponseEntity.ok(authService.getMe(userId, restaurantId));
     }
 
     private ResponseCookie refreshCookie(String value) {

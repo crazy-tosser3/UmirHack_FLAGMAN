@@ -4,6 +4,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,6 +35,7 @@ public class InviteService {
 
     private static final String INVITE_KEY = "auth:invite:";
     private static final String FIELD_ROLE = "role";
+    private static final String FIELD_RESTAURANT_ID = "restaurantId";
     private static final String FIELD_EXPIRES_AT = "expiresAt";
     private static final String FIELD_CLICKS = "clicks";
 
@@ -54,6 +56,11 @@ public class InviteService {
                 return nil
             end
 
+            local restaurantId = redis.call('HGET', KEYS[1], 'restaurantId')
+            if not restaurantId then
+                restaurantId = ''
+            end
+
             if clicks > 0 then
                 if clicks == 1 then
                     redis.call('DEL', KEYS[1])
@@ -62,7 +69,7 @@ public class InviteService {
                 end
             end
 
-            return role
+            return role .. '|' .. restaurantId
             """;
 
     private static final DefaultRedisScript<String> CONSUME_REDIS_SCRIPT =
@@ -75,20 +82,33 @@ public class InviteService {
     public record Invite(String code, String url, Instant expiresAt, int clicks) {
     }
 
-    private record StoredInvite(String role, Instant expiresAt, int clicks) {
+    /** Потреблённое приглашение: роль и, для SaaS, ресторан, в который вступает пользователь. */
+    public record Consumed(String role, UUID restaurantId) {
+    }
+
+    private record StoredInvite(String role, UUID restaurantId, Instant expiresAt, int clicks) {
     }
 
     public Invite create(String role, Instant expiresAt, int clicks) {
+        return create(role, null, expiresAt, clicks);
+    }
+
+    public Invite create(String role, UUID restaurantId, Instant expiresAt, int clicks) {
         validate(role, expiresAt, clicks);
 
         String code = UUID.randomUUID().toString();
         Instant now = Instant.now();
         String key = key(code);
 
-        redis.opsForHash().putAll(key, Map.of(
-                FIELD_ROLE, role,
-                FIELD_EXPIRES_AT, String.valueOf(expiresAt.toEpochMilli()),
-                FIELD_CLICKS, String.valueOf(clicks)));
+        Map<String, String> fields = new HashMap<>();
+        fields.put(FIELD_ROLE, role);
+        fields.put(FIELD_EXPIRES_AT, String.valueOf(expiresAt.toEpochMilli()));
+        fields.put(FIELD_CLICKS, String.valueOf(clicks));
+        if (restaurantId != null) {
+            fields.put(FIELD_RESTAURANT_ID, restaurantId.toString());
+        }
+
+        redis.opsForHash().putAll(key, fields);
         redis.expire(key, Duration.between(now, expiresAt));
 
         return new Invite(code, inviteUrl(code), expiresAt, clicks);
@@ -106,16 +126,34 @@ public class InviteService {
         return read(code).map(StoredInvite::clicks);
     }
 
+    public Optional<UUID> restaurantId(String code) {
+        return read(code).map(StoredInvite::restaurantId);
+    }
+
     /** Атомарно проверяет и расходует одно использование приглашения. */
-    public Optional<String> consume(String code) {
+    public Optional<Consumed> consume(String code) {
         if (isBlank(code)) {
             return Optional.empty();
         }
-        String role = redis.execute(
+        String value = redis.execute(
                 CONSUME_REDIS_SCRIPT,
                 List.of(key(code)),
                 String.valueOf(Instant.now().toEpochMilli()));
-        return Optional.ofNullable(role);
+        if (value == null) {
+            return Optional.empty();
+        }
+
+        int separator = value.indexOf('|');
+        String role = separator < 0 ? value : value.substring(0, separator);
+        UUID restaurantId = null;
+        if (separator >= 0 && separator + 1 < value.length()) {
+            try {
+                restaurantId = UUID.fromString(value.substring(separator + 1));
+            } catch (IllegalArgumentException ignored) {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(new Consumed(role, restaurantId));
     }
 
     public void revoke(String code) {
@@ -141,9 +179,13 @@ public class InviteService {
                 return Optional.empty();
             }
             String role = String.valueOf(data.get(FIELD_ROLE));
+            String restaurantValue = data.get(FIELD_RESTAURANT_ID) == null
+                    ? null
+                    : String.valueOf(data.get(FIELD_RESTAURANT_ID));
+            UUID restaurantId = restaurantValue == null ? null : UUID.fromString(restaurantValue);
             int clicks = Integer.parseInt(String.valueOf(data.get(FIELD_CLICKS)));
-            return Optional.of(new StoredInvite(role, expiresAt, clicks));
-        } catch (DataAccessException | NumberFormatException e) {
+            return Optional.of(new StoredInvite(role, restaurantId, expiresAt, clicks));
+        } catch (DataAccessException | IllegalArgumentException e) {
             return Optional.empty();
         }
     }

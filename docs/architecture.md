@@ -170,6 +170,52 @@ com.bitbyte.pantry.<feature>.config      — @ConfigurationProperties
 - Telegram Login проверяется по HMAC-SHA256 (`TelegramDataValidator`),
   с ограничением возраста `auth_date`.
 
+### Идентификаторы и гибридный режим
+
+```mermaid
+flowchart LR
+    REG["Система аккаунтов<br/>Account Registry"]
+    ACC["Account ID<br/>сотрудник · гость · админ"]
+    ORG["Org ID<br/>ресторан · поставщик"]
+    INST["Инстанс<br/>DEPLOYMENT_MODE"]
+
+    REG -- "выдаёт" --> ACC
+    REG -- "выдаёт" --> ORG
+    ORG -- "владеет" --> INST
+    ACC -. "участник" .-> INST
+```
+
+- **Org ID** — арендатор: у `manager` это ресторан, у `supplier` — поставщик.
+  Все данные ресторана и поставки фильтруются по этому идентификатору.
+- **Account ID** — глобальный id участника: `employee`, `admin`, а также
+  менеджер и поставщик как физические лица. Блокировка аккаунта закрывает вход,
+  не затрагивая остальных участников организации.
+- В SaaS-контуре ресторан — отдельная сущность `restaurants` с `org_id`;
+  доступ пользователя задаёт `restaurant_memberships (restaurant_id, user_id,
+  role, status)`. Роль в JWT — подсказка, `AuthInterceptor` перечитывает
+  членство и берёт актуальную роль из БД.
+- `@TenantId` на девяти таблицах каталога/склада/заказов автоматически
+  подставляет и фильтрует `restaurant_id`; в локальном self-hosted режиме
+  используется фиксированный tenant из V8.
+- `users.id` — локальный PK, `users.account_id` — внешний Account ID
+  (backfill из `id` в V7). JWT содержит `sub` (локальный id), `acc` и `org`;
+  `AuthInterceptor` собирает `AuthContext` по локальной строке, поэтому
+  переименование или смена роли не меняет идентичность.
+- Инстанс (`deployment`) привязан к `restaurant_id` и `org_id`. Режим задаётся
+  `DEPLOYMENT_MODE=self_hosted|cloud`; значение из окружения сверяется со
+  строкой в БД, чтобы режим нельзя было подменить правкой БД.
+- **Проверка доступа** (`AccessGuard`) выполняется на каждом защищённом
+  запросе и при логине/refresh: активация инстанса → его приостановка →
+  `restaurant_status` → локальный `users.status` → статусы реестра
+  (`account_status`, `org_status`) при наличии проверенного снапшота.
+  Блокировка реестра локально не снимается (`409 STATUS_MANAGED_BY_REGISTRY`).
+- **Синхронизация**: инстанс тянет подписанный снапшот, проверяет подпись и
+  цепочку (`prev_sha256`), затем проецирует статусы в `account_status` /
+  `org_status`. Без связи живёт `offline-ttl` (24 ч), затем `offline-grace`
+  (7 дней); после grace запросы получают `503 STATUS_SYNC_REQUIRED`.
+  При `DEPLOYMENT_ACTIVATION_REQUIRED=false` (локальный режим) проверка
+  статусов реестра отключена.
+
 ## 9. Складская модель (ключевая логика)
 
 - Поставка создаёт `deliveries` + `stock_batches` + `stock_movements(RECEIPT)`.
@@ -248,3 +294,14 @@ long polling, чтобы не блокировать общий планиров
 - Нет OpenAPI/Swagger; контракт описан в `docs/api.md`, README и Postman-коллекции.
 - Нет rate limiting и отдельного аудита действий пользователей.
 - Каталог и склад не разделены на отдельные сервисы — это осознанный монолит.
+- Гибридный режим реализован со стороны инстанса: схема `deployment`,
+  `account_status`, `org_status`, `registry_snapshot`, guard и публичный
+  `/deployment/status`. Сервис центрального реестра, `POST /deployment/activate`,
+  проверка подписи снапшота и планировщик синхронизации пока не входят в этот
+  репозиторий — статусы реестра начнут применяться, когда появится источник
+  снапшотов.
+- SaaS-контур живёт в том же приложении: рестораны, членства и изоляция данных
+  по `restaurant_id` уже работают, но поставщик (`supply_plans`, API-ключи) и
+  фоновые задачи (`ExpiryMonitor`, `EventSimulator`, `DemoDataSeeder`) пока
+  привязаны к локальному tenant. Приглашения сотрудников в SaaS-режиме
+  создаются администратором с паролем; email-рассылки нет.

@@ -5,6 +5,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import com.bitbyte.pantry.tenant.TenantContext;
+
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -17,7 +19,7 @@ public class StockVersionService {
 
     public Long next() {
         try {
-            return redis.opsForValue().increment(KEY);
+            return redis.opsForValue().increment(KEY + ":" + TenantContext.current());
         } catch (RuntimeException e) {
             log.warn("Не удалось увеличить версию склада: {}", e.getMessage());
             return null;

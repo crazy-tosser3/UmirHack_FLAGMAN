@@ -19,6 +19,6 @@ public class EventsController {
 
     @GetMapping(value = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter events() {
-        return broadcaster.subscribe();
+        return broadcaster.subscribe(com.bitbyte.pantry.tenant.TenantContext.current());
     }
 }

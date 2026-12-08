@@ -17,7 +17,7 @@ const pageTitle = (pathname: string) => {
 };
 
 export const Header = () => {
-  const { user } = useAuth();
+  const { user, restaurants, switchRestaurant } = useAuth();
   const { pathname } = useLocation();
 
   return (
@@ -27,6 +27,21 @@ export const Header = () => {
 
       {user && (
         <div className="flex items-center gap-1">
+          {restaurants.length > 1 && (
+            <select
+              aria-label="Ресторан"
+              value={user.restaurantId ?? restaurants[0]?.id}
+              onChange={(e) => void switchRestaurant(e.target.value)}
+              className="hidden h-9 max-w-44 cursor-pointer rounded-lg border border-line bg-surface px-2 text-sm sm:block"
+            >
+              {restaurants.map((restaurant) => (
+                <option key={restaurant.id} value={restaurant.id}>
+                  {restaurant.name}
+                </option>
+              ))}
+            </select>
+          )}
+
           <ThemeToggle />
 
           <NavLink

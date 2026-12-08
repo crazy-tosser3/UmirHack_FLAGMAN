@@ -3,6 +3,8 @@ package com.bitbyte.pantry.catalog.entity;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+import org.hibernate.annotations.TenantId;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -19,6 +21,10 @@ public class DishIngredientEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @TenantId
+    @Column(name = "restaurant_id", nullable = false, updatable = false)
+    private UUID restaurantId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "dish_id")

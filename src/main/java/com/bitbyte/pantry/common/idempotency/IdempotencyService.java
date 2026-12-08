@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import com.bitbyte.pantry.common.exception.ApiException;
+import com.bitbyte.pantry.tenant.TenantContext;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,7 +26,7 @@ public class IdempotencyService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR",
                     "Idempotency-Key должен быть непустым и не длиннее " + MAX_KEY_LENGTH + " символов");
         }
-        return repo.findById(scope + ":" + key).map(saved -> {
+        return repo.findById(storageId(scope, key)).map(saved -> {
             if (!saved.getRequestHash().equals(requestHash)) {
                 throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED",
                         "Ключ идемпотентности уже использован с другим телом запроса");
@@ -36,7 +37,12 @@ public class IdempotencyService {
 
     public void remember(String scope, String key, String requestHash, UUID resourceId) {
         if (key != null) {
-            repo.save(new IdempotencyKeyEntity(scope + ":" + key, requestHash, resourceId));
+            repo.save(new IdempotencyKeyEntity(storageId(scope, key), requestHash, resourceId));
         }
+    }
+
+    /** Ключ идемпотентности уникален в границах ресторана. */
+    private static String storageId(String scope, String key) {
+        return TenantContext.current() + ":" + scope + ":" + key;
     }
 }

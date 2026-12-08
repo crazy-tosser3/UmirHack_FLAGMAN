@@ -24,21 +24,22 @@ public class RefreshTokenService {
     private static final String USER_FAMILIES_KEY = "auth:user-families:";
     private static final String F_USER = "userId";
     private static final String F_FAMILY = "familyId";
+    private static final String F_RESTAURANT = "restaurantId";
     private static final String F_USED = "usedAt";
 
     private final StringRedisTemplate redis;
     private final AuthProperties props;
     private final SecureRandom random = new SecureRandom();
 
-    public record Rotation(UUID userId, String refreshToken) {
+    public record Rotation(UUID userId, UUID restaurantId, String refreshToken) {
     }
 
-    public String issue(UUID userId) {
+    public String issue(UUID userId, UUID restaurantId) {
         String familyId = UUID.randomUUID().toString();
         redis.opsForValue().set(FAMILY_KEY + familyId, userId.toString(), props.refreshTtl());
         redis.opsForSet().add(USER_FAMILIES_KEY + userId, familyId);
         redis.expire(USER_FAMILIES_KEY + userId, props.refreshTtl());
-        return store(userId.toString(), familyId);
+        return store(userId.toString(), familyId, restaurantId);
     }
 
     public void revokeAll(UUID userId) {
@@ -63,6 +64,7 @@ public class RefreshTokenService {
 
         String userId = (String) data.get(F_USER);
         String familyId = (String) data.get(F_FAMILY);
+        String restaurantId = (String) data.get(F_RESTAURANT);
         if (!Boolean.TRUE.equals(redis.hasKey(FAMILY_KEY + familyId))) {
             throw invalid();
         }
@@ -75,7 +77,8 @@ public class RefreshTokenService {
         }
 
         redis.expire(FAMILY_KEY + familyId, props.refreshTtl());
-        return new Rotation(UUID.fromString(userId), store(userId, familyId));
+        UUID restaurant = restaurantId == null || restaurantId.isBlank() ? null : UUID.fromString(restaurantId);
+        return new Rotation(UUID.fromString(userId), restaurant, store(userId, familyId, restaurant));
     }
 
     public void revoke(String token) {
@@ -88,13 +91,19 @@ public class RefreshTokenService {
         }
     }
 
-    private String store(String userId, String familyId) {
+    private String store(String userId, String familyId, UUID restaurantId) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 
         String key = TOKEN_KEY + Hashes.sha256(token);
-        redis.opsForHash().putAll(key, Map.of(F_USER, userId, F_FAMILY, familyId));
+        Map<String, String> data = new java.util.HashMap<>();
+        data.put(F_USER, userId);
+        data.put(F_FAMILY, familyId);
+        if (restaurantId != null) {
+            data.put(F_RESTAURANT, restaurantId.toString());
+        }
+        redis.opsForHash().putAll(key, data);
         redis.expire(key, props.refreshTtl());
         return token;
     }

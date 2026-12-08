@@ -39,7 +39,7 @@ public class SupplierApiKeyService {
     private final SupplierApiKeyRepository keyRepo;
     private final UserRepository userRepo;
 
-    public record Authenticated(UUID userId, UUID keyId) {
+    public record Authenticated(UUID userId, UUID keyId, UUID accountId, UUID orgId) {
     }
 
     @Transactional
@@ -98,7 +98,7 @@ public class SupplierApiKeyService {
                 || key.getLastUsedAt().isBefore(now.minusSeconds(TOUCH_INTERVAL_SECONDS))) {
             key.setLastUsedAt(now);
         }
-        return new Authenticated(user.getId(), key.getId());
+        return new Authenticated(user.getId(), key.getId(), user.getAccountId(), user.getOrgId());
     }
 
     private UserEntity supplier(UUID userId) {

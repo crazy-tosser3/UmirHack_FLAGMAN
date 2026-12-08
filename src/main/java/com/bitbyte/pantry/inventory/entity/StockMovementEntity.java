@@ -8,6 +8,8 @@ import com.bitbyte.pantry.catalog.entity.IngredientEntity;
 import com.bitbyte.pantry.inventory.model.MovementType;
 import com.bitbyte.pantry.orders.entity.CustomerOrderEntity;
 
+import org.hibernate.annotations.TenantId;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -23,6 +25,10 @@ public class StockMovementEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @TenantId
+    @Column(name = "restaurant_id", nullable = false, updatable = false)
+    private UUID restaurantId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "batch_id")

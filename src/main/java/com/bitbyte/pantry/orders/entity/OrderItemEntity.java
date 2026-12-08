@@ -6,6 +6,8 @@ import java.util.UUID;
 
 import com.bitbyte.pantry.catalog.entity.DishEntity;
 
+import org.hibernate.annotations.TenantId;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -20,6 +22,10 @@ public class OrderItemEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @TenantId
+    @Column(name = "restaurant_id", nullable = false, updatable = false)
+    private UUID restaurantId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "order_id")

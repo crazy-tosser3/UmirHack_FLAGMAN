@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import com.bitbyte.pantry.auth.entity.UserEntity;
 import com.bitbyte.pantry.auth.model.Role;
+import com.bitbyte.pantry.auth.model.StatusSource;
 import com.bitbyte.pantry.auth.model.UserStatus;
 import com.bitbyte.pantry.support.IntegrationTest;
 
@@ -74,6 +75,34 @@ class AuthIntegrationTest extends IntegrationTest {
 
         assertThat(r.status()).isEqualTo(403);
         assertThat(r.code()).isEqualTo("ACCOUNT_DISABLED");
+    }
+
+    @Test
+    void liveAccessTokenStopsWorkingAfterBlock() {
+        existingUser(EMAIL, Role.EMPLOYEE);
+        String token = login(EMAIL, PASSWORD).body().get("accessToken").asString();
+
+        UserEntity user = userRepo.findByEmail(EMAIL).orElseThrow();
+        user.setStatus(UserStatus.DISABLED);
+        user.setStatusSource(StatusSource.LOCAL);
+        user.setStatusVersion(1);
+        userRepo.saveAndFlush(user);
+
+        Response r = get("/dishes", token);
+        assertThat(r.status()).isEqualTo(403);
+        assertThat(r.code()).isEqualTo("ACCOUNT_DISABLED");
+        assertThat(r.body().get("error").get("message").asString()).isEqualTo("ID Аккаунта отключен");
+        assertThat(r.body().get("error").get("details").get("accountId").asString())
+                .isEqualTo(user.getAccountId().toString());
+    }
+
+    @Test
+    void deploymentStatusIsPublic() {
+        Response r = get("/deployment/status", null);
+
+        assertThat(r.status()).isEqualTo(200);
+        assertThat(r.body().get("mode").asString()).isEqualTo("self_hosted");
+        assertThat(r.body().get("instanceId").asString()).isNotBlank();
     }
 
     @Test

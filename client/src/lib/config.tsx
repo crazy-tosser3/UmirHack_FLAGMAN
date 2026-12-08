@@ -14,6 +14,7 @@ import {
   LuShieldCheck,
   LuShoppingCart,
   LuTruck,
+  LuUsers,
   LuUtensilsCrossed,
   LuWarehouse,
 } from "react-icons/lu";
@@ -31,6 +32,7 @@ import { PageTitle } from "@shared/page-title";
 import { CalendarPage } from "@pages/calendar";
 import { ApiKeysPage, CreatePlanPage, SupplierDocsPage, SupplierPlansPage } from "@pages/dashboard/subpages/supplier";
 import { DashboardIndex } from "@pages/dashboard/ui/DashboardIndex";
+import { TeamPage } from "@pages/dashboard/subpages/team";
 
 interface Page {
   path: string;
@@ -49,6 +51,8 @@ interface Nav {
   title: string;
   ico: IconType;
   path: string;
+  saasOnly?: boolean;
+  selfHostedOnly?: boolean;
 }
 
 interface Navs {
@@ -66,6 +70,7 @@ export const dashboardNavigation: DashboardLink[] = [
   { role: ["manager", "admin"], path: "deliveries/new", element: <CreateDeliveryPage />, title: "Новая поставка" },
   { role: ["manager", "admin"], path: "deliveries", element: <DeliveriesPage />, title: "Поставки" },
   { role: ["manager", "admin"], path: "supply-plans", element: <SupplyPlansStaffPage />, title: "Заявки поставщиков" },
+  { role: ["admin"], path: "team", element: <TeamPage />, title: "Сотрудники" },
   { role: ["admin"], path: "admin", element: <AdminPage />, title: "Пользователи" },
   { role: ["supplier"], path: "supplier/plans", element: <SupplierPlansPage />, title: "Мои заявки" },
   { role: ["supplier"], path: "supplier/plans/new", element: <CreatePlanPage />, title: "Новая заявка" },
@@ -126,6 +131,9 @@ export const navigation: Navs[] = [
   {
     categoryName: "Администрирование",
     role: ["admin"],
-    navs: [{ title: "Пользователи", ico: LuShieldCheck, path: "/dashboard/admin" }],
+    navs: [
+      { title: "Сотрудники", ico: LuUsers, path: "/dashboard/team", saasOnly: true },
+      { title: "Пользователи", ico: LuShieldCheck, path: "/dashboard/admin", selfHostedOnly: true },
+    ],
   },
 ];

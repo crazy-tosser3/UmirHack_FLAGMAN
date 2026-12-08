@@ -7,6 +7,8 @@ import java.util.UUID;
 
 import com.bitbyte.pantry.orders.model.OrderStatus;
 
+import org.hibernate.annotations.TenantId;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -22,7 +24,11 @@ public class CustomerOrderEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(unique = true, length = 100)
+    @TenantId
+    @Column(name = "restaurant_id", nullable = false, updatable = false)
+    private UUID restaurantId;
+
+    @Column(length = 100)
     private String externalOrderId;
 
     @Enumerated(EnumType.STRING)

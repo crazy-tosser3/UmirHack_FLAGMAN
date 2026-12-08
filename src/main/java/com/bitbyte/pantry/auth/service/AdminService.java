@@ -25,12 +25,16 @@ import com.bitbyte.pantry.auth.dto.UserPageResponse;
 import com.bitbyte.pantry.auth.dto.UserResponse;
 import com.bitbyte.pantry.auth.entity.UserEntity;
 import com.bitbyte.pantry.auth.mapper.UserMapper;
+import com.bitbyte.pantry.auth.model.AccessStatus;
 import com.bitbyte.pantry.auth.model.Role;
+import com.bitbyte.pantry.auth.model.StatusSource;
 import com.bitbyte.pantry.auth.model.UserStatus;
+import com.bitbyte.pantry.auth.repository.AccountStatusRepository;
 import com.bitbyte.pantry.auth.repository.UserRepository;
 import com.bitbyte.pantry.common.exception.ApiException;
 import com.bitbyte.pantry.common.util.Enums;
 import com.bitbyte.pantry.common.util.Paging;
+import com.bitbyte.pantry.tenant.TenantContext;
 
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -42,12 +46,14 @@ public class AdminService {
     private static final Duration MAX_INVITE_TTL = Duration.ofDays(30);
 
     private final UserRepository userRepo;
+    private final AccountStatusRepository accountStatusRepo;
     private final RefreshTokenService refreshTokenService;
     private final InviteService inviteService;
     private final InviteProperties inviteProperties;
 
     @Transactional(readOnly = true)
     public UserPageResponse getUsers(int page, int limit, String search, String role, String status) {
+        ensureGlobalMode();
         Role roleFilter = role == null || role.isBlank() ? null : parseRole(role);
         UserStatus statusFilter = status == null || status.isBlank() ? null : parseStatus(status);
 
@@ -79,6 +85,7 @@ public class AdminService {
     }
 
     public InviteResponse createInvite(CreateInviteRequest data) {
+        ensureGlobalMode();
         Instant now = Instant.now();
         Instant expiresAt = data.getExpiresAt() != null ? data.getExpiresAt() : now.plus(inviteProperties.ttl());
         if (!expiresAt.isAfter(now)) {
@@ -105,11 +112,13 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public UserResponse getUser(UUID userId) {
+        ensureGlobalMode();
         return UserMapper.toResponse(find(userId));
     }
 
     @Transactional
     public UserResponse updateUser(UUID userId, UpdateUserRequest data) {
+        ensureGlobalMode();
         UserEntity user = find(userId);
         if (data.getName() != null) {
             user.setName(data.getName().trim());
@@ -130,6 +139,7 @@ public class AdminService {
 
     @Transactional
     public UserChangeResponse changeRole(UUID userId, Role role) {
+        ensureGlobalMode();
         UserEntity user = find(userId);
         if (user.getRole() == Role.ADMIN && role != Role.ADMIN) {
             ensureNotLastAdmin(user);
@@ -146,6 +156,7 @@ public class AdminService {
 
     @Transactional
     public UserChangeResponse changeStatus(UUID userId, String status) {
+        ensureGlobalMode();
         UserStatus newStatus = parseStatus(status);
         if (newStatus == UserStatus.PENDING_VERIFICATION) {
             throw Paging.validation("status: допустимы active, blocked");
@@ -154,10 +165,23 @@ public class AdminService {
         if (newStatus == UserStatus.ACTIVE && user.getPasswordHash() == null) {
             newStatus = UserStatus.PENDING_VERIFICATION;
         }
+        if (newStatus == UserStatus.ACTIVE && isRegistryBlocked(user)) {
+            throw new ApiException(HttpStatus.CONFLICT, "STATUS_MANAGED_BY_REGISTRY",
+                    "Аккаунт заблокирован центральной системой аккаунтов");
+        }
         if (newStatus == UserStatus.DISABLED && user.getRole() == Role.ADMIN) {
             ensureNotLastAdmin(user);
         }
         user.setStatus(newStatus);
+        user.setStatusSource(StatusSource.LOCAL);
+        user.setStatusVersion(user.getStatusVersion() + 1);
+        if (newStatus == UserStatus.DISABLED) {
+            user.setBlockedReason("local_admin");
+            user.setBlockedAt(Instant.now());
+        } else {
+            user.setBlockedReason(null);
+            user.setBlockedAt(null);
+        }
         userRepo.saveAndFlush(user);
         if (newStatus == UserStatus.DISABLED) {
             refreshTokenService.revokeAll(user.getId());
@@ -172,6 +196,7 @@ public class AdminService {
 
     @Transactional
     public UserDeleteResponse deleteRequest(UUID userId) {
+        ensureGlobalMode();
         UserEntity user = find(userId);
         if (user.getRole() == Role.ADMIN && user.getStatus() == UserStatus.ACTIVE) {
             ensureNotLastAdmin(user);
@@ -183,6 +208,23 @@ public class AdminService {
         UserDeleteResponse response = new UserDeleteResponse();
         response.setId(userId);
         return response;
+    }
+
+    /** Глобальный список пользователей — только для self-hosted; в SaaS сотрудники живут в ресторане. */
+    private void ensureGlobalMode() {
+        if (TenantContext.requested() != null) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                    "Управление сотрудниками доступно через ресторан");
+        }
+    }
+
+    private boolean isRegistryBlocked(UserEntity user) {
+        if (user.getStatusSource() == StatusSource.REGISTRY) {
+            return true;
+        }
+        return accountStatusRepo.findById(user.getAccountId())
+                .map(status -> status.getStatus() == AccessStatus.BLOCKED)
+                .orElse(false);
     }
 
     private void ensureNotLastAdmin(UserEntity target) {

@@ -6,6 +6,8 @@ import java.util.UUID;
 
 import com.bitbyte.pantry.catalog.entity.IngredientEntity;
 
+import org.hibernate.annotations.TenantId;
+
 import lombok.Getter;
 
 import jakarta.persistence.*;
@@ -18,6 +20,10 @@ public class StockDeficitEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @TenantId
+    @Column(name = "restaurant_id", nullable = false, updatable = false)
+    private UUID restaurantId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "ingredient_id")

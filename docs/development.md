@@ -75,6 +75,12 @@ Spring Boot читает `.env` из рабочей директории
 | `EXPIRY_WARNING_HOURS`, `AUTO_WRITE_OFF` | политика сроков годности |
 | `INVITE_BASE_URL`, `INVITE_TTL` | приглашения |
 | `APP_TIMEZONE` | часовой пояс отчётов |
+| `DEPLOYMENT_MODE` | `self_hosted` (по умолчанию) или `cloud` |
+| `DEPLOYMENT_ACTIVATION_REQUIRED` | требовать активацию и статусы центрального реестра |
+| `RESTAURANT_ID`, `ORG_ID` | tenant инстанса (`Org ID`) |
+| `REGISTRY_URL`, `SUPPORT_URL` | реестр аккаунтов и ссылка на поддержку |
+| `OFFLINE_TTL`, `OFFLINE_GRACE` | сколько жить без связи и grace period |
+| `REGISTRY_SYNC_ENABLED`, `REGISTRY_SYNC_INTERVAL_MS` | периодическая синхронизация статусов |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_POLLING` | Telegram |
 
 Все настройки приложения сгруппированы под `app.*` и описаны в
@@ -86,7 +92,7 @@ Spring Boot читает `.env` из рабочей директории
 ./mvnw spring-boot:run
 ```
 
-Приложение поднимется на `http://localhost:8080`. При первом запуске:
+Приложение поднимется на `http://localhost:8000`. При первом запуске:
 
 1. Flyway создаст схему из `db/migration`.
 2. `AdminBootstrap` создаст администратора из `ADMIN_EMAIL`/`ADMIN_PASSWORD`,
@@ -96,7 +102,7 @@ Spring Boot читает `.env` из рабочей директории
 Проверка:
 
 ```bash
-curl http://localhost:8080/api/v1/ingredients
+curl http://localhost:8000/api/v1/ingredients
 ```
 
 Ожидаемо: `401 UNAUTHORIZED` — эндпоинт требует токен. Это нормально.
@@ -109,7 +115,7 @@ cp client/.env.example client/.env.local
 npm --prefix client run dev
 ```
 
-Vite на `http://localhost:5173` проксирует `/api` на `:8080`.
+Vite на `http://localhost:5173` проксирует `/api` на `:8000`.
 Для сборки фронтенда в ресурсы бэкенда:
 
 ```bash
@@ -173,7 +179,7 @@ Docker-образ:
 ```bash
 npm --prefix client run build:backend   # если нужен фронтенд внутри jar
 docker build -t pantry .
-docker run --rm -p 8080:8080 --env-file .env pantry
+docker run --rm -p 8000:8000 --env-file .env pantry
 ```
 
 ## 8. Типовые задачи

@@ -18,10 +18,14 @@ public final class UserMapper {
     public static UserResponse toResponse(UserEntity user) {
         UserResponse response = new UserResponse();
         response.setId(user.getId());
+        response.setAccountId(user.getAccountId());
+        response.setOrgId(user.getOrgId());
         response.setEmail(user.getEmail());
         response.setName(user.getName());
         response.setRole(user.getRole());
         response.setStatus(user.getStatus());
+        response.setStatusSource(user.getStatusSource());
+        response.setStatusVersion(user.getStatusVersion());
         response.setCreatedAt(user.getCreatedAt());
         response.setUpdatedAt(user.getUpdatedAt());
         response.setTelegramLinked(user.getTelegramId() != null);
@@ -32,6 +36,8 @@ public final class UserMapper {
     public static LoginResponse.User toLoginUser(UserEntity user) {
         LoginResponse.User dto = new LoginResponse.User();
         dto.setId(user.getId());
+        dto.setAccountId(user.getAccountId());
+        dto.setOrgId(user.getOrgId());
         dto.setEmail(user.getEmail());
         dto.setName(user.getName());
         dto.setRole(user.getRole());

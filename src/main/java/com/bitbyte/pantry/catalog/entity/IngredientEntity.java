@@ -3,6 +3,8 @@ package com.bitbyte.pantry.catalog.entity;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.hibernate.annotations.TenantId;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -18,7 +20,11 @@ public class IngredientEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = false, unique = true, length = 100)
+    @TenantId
+    @Column(name = "restaurant_id", nullable = false, updatable = false)
+    private UUID restaurantId;
+
+    @Column(nullable = false, length = 100)
     private String name;
 
     @Column(nullable = false, length = 8)

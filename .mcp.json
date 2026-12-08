@@ -1,0 +1,14 @@
+ervers": {
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "@playwright/mcp@latest",
+        "--browser",
+        "chromium",
+        "--caps=vision,pdf,devtools",
+        "--executable-path",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium"
+      ]
+    }
+  }
+}

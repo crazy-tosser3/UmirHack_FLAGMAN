@@ -32,7 +32,7 @@ Pantry следит за остатками ингредиентов, срока
 | Меню | Автоматический стоп-лист по остаткам и просрочке, ручной стоп-лист, «горячие предложения» — блюда из ингредиентов, которые скоро испортятся |
 | Аналитика | Продажи и расход за день, списания, дефициты, прогноз стоп-листа, рекомендации по закупкам |
 | Календарь | Сроки годности партий, принятые поставки и даты, к которым нужна закупка |
-| Пользователи | Регистрация только по приглашению, роли, блокировка, вход по паролю или через Telegram |
+| Пользователи | Регистрация ресторана, сотрудники и роли, блокировка, вход по паролю или через Telegram |
 | Поставщики | Отдельный аккаунт, самовыпуск API-ключей `pantry-<UUID4>`, заявки «что и когда собираюсь привезти» |
 | Реальное время | SSE-поток событий: интерфейс обновляется сам при заказах, поставках и изменениях стоп-листа |
 
@@ -138,11 +138,21 @@ flowchart LR
 ### 1. PostgreSQL и Redis
 
 ```bash
-docker compose up -d
+docker compose up -d postgres redis
 ```
 
 Это поднимет PostgreSQL (`5432`) и Redis (`6379`) с параметрами из `compose.yaml`.
 Остановить: `docker compose down`; удалить данные: `docker compose down -v`.
+
+### 1a. Весь стек в Docker (опционально)
+
+```bash
+docker compose up -d --build
+```
+
+Поднимает бэкенд, PostgreSQL, Redis и фронтенд за nginx. UI — `http://localhost:8080`,
+API — `http://localhost:8000` (nginx проксирует `/api` на `backend:8000`).
+Учтите: это отдельная база в томе `pantry-pgdata`, администратор в ней создаётся из `ADMIN_EMAIL`/`ADMIN_PASSWORD`.
 
 ### 2. Настройки
 
@@ -164,11 +174,11 @@ cp client/.env.example client/.env.local
 ./mvnw spring-boot:run
 ```
 
-API поднимется на `http://localhost:8080`. При первом запуске Flyway создаст схему, а при `SEED_ENABLED=true` загрузятся демо-данные. Первый администратор создаётся из `ADMIN_EMAIL` и `ADMIN_PASSWORD`.
+API поднимется на `http://localhost:8000`. При первом запуске Flyway создаст схему, а при `SEED_ENABLED=true` загрузятся демо-данные. Первый администратор создаётся из `ADMIN_EMAIL` и `ADMIN_PASSWORD`.
 
 ### 4. Фронтенд
 
-Режим разработки с горячей перезагрузкой, `/api` проксируется на `:8080`:
+Режим разработки с горячей перезагрузкой, `/api` проксируется на `:8000`:
 
 ```bash
 npm --prefix client install
@@ -180,7 +190,7 @@ npm --prefix client run dev
 
 Откройте `http://localhost:5173`.
 
-Или соберите фронт в бэкенд и работайте с одного адреса `http://localhost:8080`:
+Или соберите фронт в бэкенд и работайте с одного адреса `http://localhost:8000`:
 
 ```bash
 npm --prefix client run build:backend
@@ -206,7 +216,7 @@ npm --prefix client run build:backend
 | `SIMULATOR_ENABLED` | `false` | Встроенный генератор событий раз в 5 секунд |
 | `EXPIRY_WARNING_HOURS` | `24` | За сколько часов партия считается «истекающей» |
 | `AUTO_WRITE_OFF` | `true` | Автоматически списывать просроченные партии |
-| `INVITE_BASE_URL` | `http://localdev.com:8080/register?code={code}` | Шаблон ссылки-приглашения, `{code}` подставляется |
+| `INVITE_BASE_URL` | `http://localhost:5173/register?code={code}` | Шаблон ссылки-приглашения, `{code}` подставляется |
 | `INVITE_TTL` | `48h` | Срок действия приглашения по умолчанию |
 | `APP_TIMEZONE` | `Europe/Moscow` | Часовой пояс для дневных отчётов |
 | `TELEGRAM_BOT_TOKEN` | — | Токен бота. Без него вход через Telegram и бот выключены |
@@ -285,8 +295,10 @@ flowchart TB
 | Метод | Путь | Доступ | Описание |
 |---|---|---|---|
 | POST | `/auth/invite/verify` | публичный | Проверить код приглашения, узнать роль |
-| POST | `/auth/register` | публичный | Регистрация по коду приглашения |
+| POST | `/auth/register` | публичный | Регистрация по коду приглашения (self-hosted) |
+| POST | `/auth/signup` | публичный | Регистрация ресторана и его администратора (cloud) |
 | POST | `/auth/login` | публичный | Вход по почте и паролю |
+| POST | `/auth/switch` | все | Переключить текущий ресторан |
 | POST | `/auth/telegram` | публичный | Вход через Telegram Login (только `manager`, `admin` с привязанным Telegram) |
 | POST | `/auth/refresh` | публичный | Новый access-токен по refresh-cookie |
 | POST | `/auth/logout` | публичный | Выход, refresh-cookie удаляется |
@@ -318,7 +330,26 @@ sequenceDiagram
     Note over B,A: При перезагрузке страницы сессия<br/>восстанавливается через POST /refresh
 ```
 
-Регистрация возможна только по приглашению администратора:
+Есть два способа зарегистрироваться. В облачном режиме владелец создаёт
+ресторан сам и становится его администратором:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Owner as Владелец
+    participant API as API
+
+    Owner->>API: POST /auth/signup {name, email, password, restaurantName}
+    API-->>Owner: 201 {accessToken, user, restaurants}
+    Note over API: создаются organization, restaurant<br/>и членство admin
+    Owner->>API: POST /restaurants/{id}/invites {role}
+    API-->>Owner: 201 {inviteUrl}
+    Owner-->>Сотрудник: ссылка /register?code=…
+    Сотрудник->>API: POST /auth/register {name, email, password, code}
+    API-->>Сотрудник: 201 аккаунт + членство в ресторане
+```
+
+В self-hosted режиме сотрудник регистрируется по приглашению администратора:
 
 ```mermaid
 sequenceDiagram
@@ -427,13 +458,13 @@ sequenceDiagram
 
 ```bash
 # 1. Поставщик выпускает ключ (после входа по паролю)
-curl -s -X POST http://localhost:8080/api/v1/supplier/api-keys \
+curl -s -X POST http://localhost:8000/api/v1/supplier/api-keys \
   -H "Authorization: Bearer $SUPPLIER_JWT" \
   -H 'Content-Type: application/json' \
   -d '{"name":"ERP"}'
 
 # 2. Создаёт заявку уже по API-ключу
-curl -s -X POST http://localhost:8080/api/v1/supply/plans \
+curl -s -X POST http://localhost:8000/api/v1/supply/plans \
   -H "X-API-Key: $PANTRY_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"plannedAt":"2026-12-10T09:00:00Z","items":[{"ingredientId":"…","quantity":5000}]}'
@@ -684,7 +715,7 @@ erDiagram
 
 - Данные загружаются через TanStack Query, а SSE-события инвалидируют нужные запросы.
 - На телефоне сайдбар превращается в нижнюю навигацию, а меню шапки — в бургер. Страница прокручивается целиком, поэтому на iOS работает прокрутка вверх по нажатию на статус-бар. Также есть кнопка «Наверх».
-- В dev-режиме Vite проксирует `/api` на `:8080` и убирает флаг `Secure` из `Set-Cookie`, чтобы refresh-cookie сохранялась по `http` на любом хосте.
+- В dev-режиме Vite проксирует `/api` на `:8000` и убирает флаг `Secure` из `Set-Cookie`, чтобы refresh-cookie сохранялась по `http` на любом хосте.
 - Ключ `Idempotency-Key` генерируется и в незащищённом контексте (без HTTPS), где нет `crypto.randomUUID`.
 
 ```bash
@@ -768,5 +799,5 @@ docker build -t pantry .
 ```
 
 ```bash
-docker run -p 8080:8080 --env-file .env pantry
+docker run -p 8000:8000 --env-file .env pantry
 ```

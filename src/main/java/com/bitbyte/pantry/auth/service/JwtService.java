@@ -30,17 +30,27 @@ public class JwtService {
     }
 
     public String generateAccessToken(UserEntity user) {
+        return generateAccessToken(user, null, user.getOrgId(), user.getRole());
+    }
+
+    public String generateAccessToken(UserEntity user, UUID restaurantId, UUID orgId, com.bitbyte.pantry.auth.model.Role role) {
         Instant now = Instant.now();
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .issuer(props.jwtIssuer())
                 .audience().add(props.jwtAudience()).and()
                 .subject(user.getId().toString())
                 .id(UUID.randomUUID().toString())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(props.accessTtl())))
-                .claim("role", user.getRole().name().toLowerCase())
-                .signWith(key, Jwts.SIG.HS256)
-                .compact();
+                .claim("role", role.name().toLowerCase())
+                .claim("acc", user.getAccountId());
+        if (orgId != null) {
+            builder.claim("org", orgId);
+        }
+        if (restaurantId != null) {
+            builder.claim("rst", restaurantId);
+        }
+        return builder.signWith(key, Jwts.SIG.HS256).compact();
     }
 
     public Claims parse(String token) {

@@ -5,6 +5,8 @@ import java.util.UUID;
 
 import com.bitbyte.pantry.inventory.model.DeliveryStatus;
 
+import org.hibernate.annotations.TenantId;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -20,7 +22,11 @@ public class DeliveryEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = false, unique = true, length = 100)
+    @TenantId
+    @Column(name = "restaurant_id", nullable = false, updatable = false)
+    private UUID restaurantId;
+
+    @Column(nullable = false, length = 100)
     private String deliveryNumber;
 
     @Column(nullable = false)
